@@ -28,7 +28,15 @@ Our analysis answers three questions:
 2. **Is it the patients or the hospital?** How much of the gap is left after accounting for severity, age group and length of stay.
 3. **Expensive for everything?** Whether hospitals that are expensive for one condition are also expensive for the others.
 
-We also built a hospital map and a charge estimator that shows what the same typical patient would be charged at different hospitals.
+We also built a hospital map and a charge estimator that shows what the same typical patient would be charged at different hospitals. Both are on the [dashboard](https://yc4959.github.io/p8105_final/dashboard.html).
+
+## Key Findings
+
+1. **Hospitals are far apart.** For the same condition, the hospital at the 90th percentile charges about 4.7 to 5.8 times what the hospital at the 10th percentile charges. Estimated costs vary less.
+2. **Patients explain only a small part.** Adjusting for severity, age group and length of stay makes the gap only 7% to 27% smaller.
+3. **Expensive for everything.** Hospital rankings are almost the same across conditions (Spearman correlations above 0.94 for charges).
+
+The full write-up is in the [report](https://yc4959.github.io/p8105_final/report.html).
 
 ## Repository Structure
 
