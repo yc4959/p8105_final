@@ -91,7 +91,7 @@ Details are in `analysis_rules.md`.
                       "leaflet", "flexdashboard", "jsonlite", "yaml"))
    ```
 
-3. Run everything (analyses, report and website). This takes about 15-20 minutes:
+3. Run everything (analyses, report and website) in the R console. This takes about 15-20 minutes:
 
    ```r
    source("run_all.R")

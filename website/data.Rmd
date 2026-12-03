@@ -94,7 +94,7 @@ From `analysis_rules.Rmd`:
 
 ## Reproduce this project
 
-Everything is in the [GitHub repository](https://github.com/yc4959/p8105_final). The cleaned data are already in `data/`, so after cloning you only need one line, run from the main folder:
+Everything is in the [GitHub repository](https://github.com/yc4959/p8105_final). The cleaned data are already in `data/`, so after cloning, open `p8105_final.Rproj` in RStudio and run one line in the R console:
 
 ```r
 source("run_all.R")
