@@ -135,3 +135,16 @@ read_hospital_adjusted = function() {
     ungroup() |>
     mutate(condition = fct_relevel(condition, condition_levels))
 }
+
+# Q2 cross-validation: mean RMSE (log scale) for four models, by condition and outcome
+read_q2_cv = function() {
+  read_csv(file.path(team_data, "q2_cv_summary.csv"), show_col_types = FALSE) |>
+    mutate(
+      condition = fct_relevel(condition, condition_levels),
+      model = factor(
+        model,
+        levels = c("patient_linear", "patient_piecewise", "hospital_linear", "hospital_piecewise"),
+        labels = c("Patients, linear LOS", "Patients, piecewise LOS", "Hospital + patients, linear LOS", "Hospital + patients, piecewise LOS")
+      )
+    )
+}

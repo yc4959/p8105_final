@@ -16,6 +16,7 @@ source("R/site_helpers.R")
 
 # Q2 output (q2_adjusted.Rmd in the main repository)
 hospital_adjusted = read_hospital_adjusted()
+q2_cv = read_q2_cv()
 
 p90_p10 = function(v) quantile(v, 0.9) / quantile(v, 0.1)
 
@@ -48,10 +49,13 @@ Accounting for patients narrows the charge gap between the 90th and 10th percent
 For each condition we fit three linear models on the log scale, using the same stays (hospitals with at least 30 stays, estimated costs of at least $500):
 
 ```{r model_formulas, eval = FALSE}
-lm(log(charges) ~ hospital, data = condition_data)                                    # M0: hospital only
-lm(log(charges) ~ severity + age_group + log(1 + los), data = condition_data)         # M1: patients only
-lm(log(charges) ~ hospital + severity + age_group + log(1 + los), data = condition_data) # M2: both
+# los_sp = (los > 6) * (los - 6): length of stay enters as a line with a bend at 6 days
+lm(log_charges ~ hosp_id, data = condition_data)                                     # M0: hospital only
+lm(log_charges ~ severity + age_group + los + los_sp, data = condition_data)           # M1: patients only
+lm(log_charges ~ hosp_id + severity + age_group + los + los_sp, data = condition_data) # M2: both
 ```
+
+Length of stay is piecewise linear with a knot at 6 days, the same form used by the cost estimator on the dashboard.
 
 Each hospital gets two scores: from M0 (before adjustment) and from M2 with every hospital given the same mix of patients (after adjustment). Both are geometric means in dollars, so the before and after gaps are measured the same way. The same models were fitted to estimated costs.
 
@@ -97,11 +101,34 @@ Placeholder text.
 
 ## Does knowing the hospital improve prediction?
 
-```{r cv_placeholder}
-placeholder_fig("Figure 3. Cross-validated RMSE\nmodels with and without hospital; linear vs. piecewise length of stay")
+```{r cv_plot, fig.height = 4.6}
+q2_cv |>
+  filter(outcome == "charges") |>
+  ggplot(aes(x = rmse_log, y = fct_rev(condition), colour = model, shape = model)) +
+  geom_point(size = 3) +
+  scale_colour_manual(values = c(site_low, site_mid, site_teal, site_high)) +
+  scale_shape_manual(values = c(1, 2, 16, 17)) +
+  guides(colour = guide_legend(ncol = 2), shape = guide_legend(ncol = 2)) +
+  labs(x = "Cross-validated RMSE, log charges (lower is better)", y = NULL, colour = NULL, shape = NULL) +
+  theme_site() +
+  theme(legend.position = "bottom")
 ```
 
-Placeholder text: cross-validation setup and what the comparison shows.
+[Figure 3. Prediction error on held-out stays for four models. 20 random 80/20 splits per condition; mean RMSE on the log scale. SPARCS 2023.]{.fig-note}
+
+```{r cv_numbers, include = FALSE}
+cv_wide =
+  q2_cv |>
+  filter(outcome == "charges") |>
+  select(condition, model, rmse_log) |>
+  pivot_wider(names_from = model, values_from = rmse_log)
+
+best_patient = cv_wide$`Patients, piecewise LOS`
+best_full = cv_wide$`Hospital + patients, piecewise LOS`
+cut_pct = 100 * (best_patient - best_full) / best_patient
+```
+
+Adding the hospital cuts prediction error on new stays by `r fmt(min(cut_pct), 0)`% to `r fmt(max(cut_pct), 0)`% (RMSE on log charges falls from `r fmt(min(best_patient), 2)`–`r fmt(max(best_patient), 2)` to `r fmt(min(best_full), 2)`–`r fmt(max(best_full), 2)`). The bend at 6 days helps too, but much less. For every condition, and for costs as well as charges, the model with the hospital and piecewise length of stay predicts best: knowing where a patient was treated tells you a lot about the bill, even when you already know how sick they were and how long they stayed.
 
 ## Public and nonprofit hospitals
 

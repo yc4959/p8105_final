@@ -425,7 +425,7 @@ map_data =
   hospital_medians |>
   filter(n_stays >= min_cases, !is.na(latitude))
 
-hospital_map = leaflet() |> addProviderTiles(providers$CartoDB.Positron)
+hospital_map = leaflet() |> addProviderTiles(providers$Esri.WorldGrayCanvas)
 
 for (condition_name in condition_levels) {
   hospital_map =

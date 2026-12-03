@@ -470,17 +470,20 @@ same stays and the same scale.
 </div>
 <div class="takeaway">
 <p><span class="k">Key finding</span> Accounting for patients narrows
-the charge gap between the 90th and 10th percentile hospital by only 6%
-to 21%. After adjustment the gap is still 3.7 to 4.8 times.</p>
+the charge gap between the 90th and 10th percentile hospital by only 7%
+to 22%. After adjustment the gap is still 3.8 to 4.7 times.</p>
 </div>
 <div id="approach" class="section level2">
 <h2>Approach</h2>
 <p>For each condition we fit three linear models on the log scale, using
 the same stays (hospitals with at least 30 stays, estimated costs of at
 least $500):</p>
-<pre class="r"><code>lm(log(charges) ~ hospital, data = condition_data)                                    # M0: hospital only
-lm(log(charges) ~ severity + age_group + log(1 + los), data = condition_data)         # M1: patients only
-lm(log(charges) ~ hospital + severity + age_group + log(1 + los), data = condition_data) # M2: both</code></pre>
+<pre class="r"><code># los_sp = (los &gt; 6) * (los - 6): length of stay enters as a line with a bend at 6 days
+lm(log_charges ~ hosp_id, data = condition_data)                                     # M0: hospital only
+lm(log_charges ~ severity + age_group + los + los_sp, data = condition_data)           # M1: patients only
+lm(log_charges ~ hosp_id + severity + age_group + los + los_sp, data = condition_data) # M2: both</code></pre>
+<p>Length of stay is piecewise linear with a knot at 6 days, the same
+form used by the cost estimator on the dashboard.</p>
 <p>Each hospital gets two scores: from M0 (before adjustment) and from
 M2 with every hospital given the same mix of patients (after
 adjustment). Both are geometric means in dollars, so the before and
@@ -527,42 +530,42 @@ and after accounting for severity, age group and length of stay. SPARCS
 <td align="right">159</td>
 <td align="right">5.7</td>
 <td align="right">4.7</td>
-<td align="right">16.8</td>
+<td align="right">17.3</td>
 </tr>
 <tr class="even">
 <td align="left">Respiratory infection</td>
 <td align="right">156</td>
 <td align="right">4.8</td>
-<td align="right">4.5</td>
-<td align="right">5.5</td>
+<td align="right">4.4</td>
+<td align="right">7.1</td>
 </tr>
 <tr class="odd">
 <td align="left">Stroke</td>
 <td align="right">126</td>
 <td align="right">4.7</td>
-<td align="right">3.7</td>
-<td align="right">20.8</td>
+<td align="right">3.8</td>
+<td align="right">20.3</td>
 </tr>
 <tr class="even">
 <td align="left">Sepsis</td>
 <td align="right">164</td>
 <td align="right">6.0</td>
-<td align="right">4.8</td>
-<td align="right">20.5</td>
+<td align="right">4.7</td>
+<td align="right">21.8</td>
 </tr>
 <tr class="odd">
 <td align="left">Kidney/UTI</td>
 <td align="right">148</td>
 <td align="right">5.0</td>
 <td align="right">4.5</td>
-<td align="right">9.6</td>
+<td align="right">10.6</td>
 </tr>
 </tbody>
 </table>
 <p><span class="fig-note">Table 1. Charges: 90th ÷ 10th percentile
 hospital, before and after adjustment.</span></p>
 <p>Most of the gap between hospitals is still there once patients are
-held equal. The largest narrowing is for stroke, the smallest for
+held equal. The largest narrowing is for sepsis, the smallest for
 respiratory infection.</p>
 </div>
 <div id="what-the-patient-variables-do" class="section level2">
@@ -574,10 +577,27 @@ respiratory infection.</p>
 <div id="does-knowing-the-hospital-improve-prediction"
 class="section level2">
 <h2>Does knowing the hospital improve prediction?</h2>
-<pre class="r"><code>placeholder_fig(&quot;Figure 3. Cross-validated RMSE\nmodels with and without hospital; linear vs. piecewise length of stay&quot;)</code></pre>
-<p><img src="findings_q2_files/figure-html/cv_placeholder-1.png" alt="" width="1200" /></p>
-<p>Placeholder text: cross-validation setup and what the comparison
-shows.</p>
+<pre class="r"><code>q2_cv |&gt;
+  filter(outcome == &quot;charges&quot;) |&gt;
+  ggplot(aes(x = rmse_log, y = fct_rev(condition), colour = model, shape = model)) +
+  geom_point(size = 3) +
+  scale_colour_manual(values = c(site_low, site_mid, site_teal, site_high)) +
+  scale_shape_manual(values = c(1, 2, 16, 17)) +
+  guides(colour = guide_legend(ncol = 2), shape = guide_legend(ncol = 2)) +
+  labs(x = &quot;Cross-validated RMSE, log charges (lower is better)&quot;, y = NULL, colour = NULL, shape = NULL) +
+  theme_site() +
+  theme(legend.position = &quot;bottom&quot;)</code></pre>
+<p><img src="findings_q2_files/figure-html/cv_plot-1.png" alt="" width="1200" /></p>
+<p><span class="fig-note">Figure 3. Prediction error on held-out stays
+for four models. 20 random 80/20 splits per condition; mean RMSE on the
+log scale. SPARCS 2023.</span></p>
+<p>Adding the hospital cuts prediction error on new stays by 48% to 56%
+(RMSE on log charges falls from 0.61–0.64 to 0.28–0.33). The bend at 6
+days helps too, but much less. For every condition, and for costs as
+well as charges, the model with the hospital and piecewise length of
+stay predicts best: knowing where a patient was treated tells you a lot
+about the bill, even when you already know how sick they were and how
+long they stayed.</p>
 </div>
 <div id="public-and-nonprofit-hospitals" class="section level2">
 <h2>Public and nonprofit hospitals</h2>
