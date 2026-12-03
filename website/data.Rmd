@@ -94,9 +94,17 @@ From `analysis_rules.Rmd`:
 
 ## Reproduce this project
 
-Everything is in the [GitHub repository](https://github.com/yc4959/p8105_final). Run the files in this order from the main folder:
+Everything is in the [GitHub repository](https://github.com/yc4959/p8105_final). The cleaned data are already in `data/`, so after cloning you only need one line, run from the main folder:
 
-1. `data_pipeline.Rmd` downloads both datasets and writes `data/sparcs_clean.csv`.
-2. `analysis_rules.Rmd` and `eda.Rmd` describe the data and justify the rules.
-3. `q1_gaps.Rmd`, `q2_adjusted.Rmd`, `q3_consistency.Rmd` and `estimator.Rmd` write the result files in `data/`.
-4. In `website/`, `source("build.R")` builds this site into `docs/`. The site only reads the files in `data/`.
+```r
+source("run_all.R")
+```
+
+This re-runs the analyses, the report and this website, in about 15 to 20 minutes. It goes in this order:
+
+1. `analysis_rules.Rmd` and `eda.Rmd` describe the data and justify the rules.
+2. `q1_gaps.Rmd`, `q2_adjusted.Rmd`, `q3_consistency.Rmd` and `estimator.Rmd` write the result files in `data/`.
+3. `report.Rmd` puts everything together.
+4. `website/build.R` builds this site into `docs/`. The site only reads the files in `data/`.
+
+To download and clean the data again, knit `data_pipeline.Rmd` first (it needs internet). The full instructions are in the [README](https://github.com/yc4959/p8105_final#reproducing-the-analysis).

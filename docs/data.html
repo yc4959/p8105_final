@@ -63,7 +63,7 @@ if (window.hljs) {
 
 
 
-<link rel="stylesheet" href="styles.css?v=20261203155617" type="text/css" />
+<link rel="stylesheet" href="styles.css" type="text/css" />
 
 
 
@@ -679,20 +679,27 @@ causes.</li>
 <div id="reproduce-this-project" class="section level2">
 <h2>Reproduce this project</h2>
 <p>Everything is in the <a
-href="https://github.com/yc4959/p8105_final">GitHub repository</a>. Run
-the files in this order from the main folder:</p>
+href="https://github.com/yc4959/p8105_final">GitHub repository</a>. The
+cleaned data are already in <code>data/</code>, so after cloning you
+only need one line, run from the main folder:</p>
+<pre class="r"><code>source(&quot;run_all.R&quot;)</code></pre>
+<p>This re-runs the analyses, the report and this website, in about 15
+to 20 minutes. It goes in this order:</p>
 <ol style="list-style-type: decimal">
-<li><code>data_pipeline.Rmd</code> downloads both datasets and writes
-<code>data/sparcs_clean.csv</code>.</li>
 <li><code>analysis_rules.Rmd</code> and <code>eda.Rmd</code> describe
 the data and justify the rules.</li>
 <li><code>q1_gaps.Rmd</code>, <code>q2_adjusted.Rmd</code>,
 <code>q3_consistency.Rmd</code> and <code>estimator.Rmd</code> write the
 result files in <code>data/</code>.</li>
-<li>In <code>website/</code>, <code>source("build.R")</code> builds this
-site into <code>docs/</code>. The site only reads the files in
+<li><code>report.Rmd</code> puts everything together.</li>
+<li><code>website/build.R</code> builds this site into
+<code>docs/</code>. The site only reads the files in
 <code>data/</code>.</li>
 </ol>
+<p>To download and clean the data again, knit
+<code>data_pipeline.Rmd</code> first (it needs internet). The full
+instructions are in the <a
+href="https://github.com/yc4959/p8105_final#reproducing-the-analysis">README</a>.</p>
 </div>
 
 <div class="site-footer">
@@ -700,7 +707,7 @@ site into <code>docs/</code>. The site only reads the files in
   Data: New York State Department of Health, SPARCS 2023 ·
   Charges are billed amounts, not what patients paid.
 </div>
-<script src="js/site.js?v=20261203152315"></script>
+<script src="js/site.js?v=20261113d"></script>
 
 
 </div>
