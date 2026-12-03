@@ -462,9 +462,9 @@ patient_coefficients = purrr::imap_dfr(
       by_outcome,
       function(models, outcome) {
 
-        broom::tidy(models$m2) |>
+        broom::tidy(models$m2, conf.int = TRUE) |>
           filter(
-            str_detect(term, "^(severity|age_group)")
+            str_detect(term, "^(severity|age_group|los)")
           ) |>
           mutate(
             condition = condition_name,
@@ -477,12 +477,16 @@ patient_coefficients = purrr::imap_dfr(
             outcome,
             term,
             estimate,
+            conf_low = conf.low,
+            conf_high = conf.high,
             percent_difference
           )
       }
     )
   }
 )
+
+write_csv(patient_coefficients, "data/q2_coefficients.csv")
 
 patient_coefficients |>
   knitr::kable(digits = 2)

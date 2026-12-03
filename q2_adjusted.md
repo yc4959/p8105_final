@@ -542,9 +542,9 @@ patient_coefficients = purrr::imap_dfr(
       by_outcome,
       function(models, outcome) {
 
-        broom::tidy(models$m2) |>
+        broom::tidy(models$m2, conf.int = TRUE) |>
           filter(
-            str_detect(term, "^(severity|age_group)")
+            str_detect(term, "^(severity|age_group|los)")
           ) |>
           mutate(
             condition = condition_name,
@@ -557,6 +557,8 @@ patient_coefficients = purrr::imap_dfr(
             outcome,
             term,
             estimate,
+            conf_low = conf.low,
+            conf_high = conf.high,
             percent_difference
           )
       }
@@ -564,82 +566,104 @@ patient_coefficients = purrr::imap_dfr(
   }
 )
 
+write_csv(patient_coefficients, "data/q2_coefficients.csv")
+
 patient_coefficients |>
   knitr::kable(digits = 2)
 ```
 
-| condition | outcome | term | estimate | percent_difference |
-|:---|:---|:---|---:|---:|
-| Heart failure | charges | severityModerate | 0.05 | 5.33 |
-| Heart failure | charges | severityMajor | 0.15 | 16.03 |
-| Heart failure | charges | severityExtreme | 0.31 | 35.98 |
-| Heart failure | charges | age_group18 to 29 | -0.07 | -6.42 |
-| Heart failure | charges | age_group30 to 49 | -0.07 | -6.36 |
-| Heart failure | charges | age_group50 to 69 | -0.07 | -6.86 |
-| Heart failure | charges | age_group70 or Older | -0.11 | -10.28 |
-| Heart failure | costs | severityModerate | 0.05 | 5.53 |
-| Heart failure | costs | severityMajor | 0.15 | 15.94 |
-| Heart failure | costs | severityExtreme | 0.30 | 35.56 |
-| Heart failure | costs | age_group18 to 29 | -0.13 | -12.06 |
-| Heart failure | costs | age_group30 to 49 | -0.12 | -11.28 |
-| Heart failure | costs | age_group50 to 69 | -0.13 | -11.93 |
-| Heart failure | costs | age_group70 or Older | -0.17 | -15.30 |
-| Kidney/UTI | charges | severityModerate | 0.04 | 3.69 |
-| Kidney/UTI | charges | severityMajor | 0.11 | 11.17 |
-| Kidney/UTI | charges | severityExtreme | 0.29 | 34.05 |
-| Kidney/UTI | charges | age_group18 to 29 | 0.18 | 19.73 |
-| Kidney/UTI | charges | age_group30 to 49 | 0.22 | 25.11 |
-| Kidney/UTI | charges | age_group50 to 69 | 0.24 | 26.73 |
-| Kidney/UTI | charges | age_group70 or Older | 0.21 | 22.89 |
-| Kidney/UTI | costs | severityModerate | 0.03 | 2.99 |
-| Kidney/UTI | costs | severityMajor | 0.09 | 9.40 |
-| Kidney/UTI | costs | severityExtreme | 0.26 | 29.34 |
-| Kidney/UTI | costs | age_group18 to 29 | 0.01 | 0.91 |
-| Kidney/UTI | costs | age_group30 to 49 | 0.04 | 3.72 |
-| Kidney/UTI | costs | age_group50 to 69 | 0.05 | 5.54 |
-| Kidney/UTI | costs | age_group70 or Older | 0.02 | 1.68 |
-| Respiratory infection | charges | severityModerate | 0.06 | 5.68 |
-| Respiratory infection | charges | severityMajor | 0.12 | 12.28 |
-| Respiratory infection | charges | severityExtreme | 0.28 | 32.32 |
-| Respiratory infection | charges | age_group18 to 29 | 0.24 | 26.92 |
-| Respiratory infection | charges | age_group30 to 49 | 0.26 | 29.89 |
-| Respiratory infection | charges | age_group50 to 69 | 0.29 | 34.14 |
-| Respiratory infection | charges | age_group70 or Older | 0.27 | 30.97 |
-| Respiratory infection | costs | severityModerate | 0.04 | 4.44 |
-| Respiratory infection | costs | severityMajor | 0.14 | 15.02 |
-| Respiratory infection | costs | severityExtreme | 0.30 | 35.33 |
-| Respiratory infection | costs | age_group18 to 29 | 0.08 | 8.77 |
-| Respiratory infection | costs | age_group30 to 49 | 0.08 | 8.54 |
-| Respiratory infection | costs | age_group50 to 69 | 0.11 | 11.67 |
-| Respiratory infection | costs | age_group70 or Older | 0.09 | 9.16 |
-| Sepsis | charges | severityModerate | 0.07 | 7.21 |
-| Sepsis | charges | severityMajor | 0.20 | 21.81 |
-| Sepsis | charges | severityExtreme | 0.47 | 59.58 |
-| Sepsis | charges | age_group18 to 29 | 0.18 | 19.75 |
-| Sepsis | charges | age_group30 to 49 | 0.20 | 21.72 |
-| Sepsis | charges | age_group50 to 69 | 0.20 | 22.75 |
-| Sepsis | charges | age_group70 or Older | 0.15 | 15.96 |
-| Sepsis | costs | severityModerate | 0.06 | 6.47 |
-| Sepsis | costs | severityMajor | 0.18 | 20.22 |
-| Sepsis | costs | severityExtreme | 0.46 | 58.42 |
-| Sepsis | costs | age_group18 to 29 | 0.07 | 7.21 |
-| Sepsis | costs | age_group30 to 49 | 0.08 | 7.86 |
-| Sepsis | costs | age_group50 to 69 | 0.08 | 8.72 |
-| Sepsis | costs | age_group70 or Older | 0.03 | 3.14 |
-| Stroke | charges | severityModerate | 0.04 | 4.24 |
-| Stroke | charges | severityMajor | 0.09 | 9.57 |
-| Stroke | charges | severityExtreme | 0.31 | 36.10 |
-| Stroke | charges | age_group18 to 29 | -0.04 | -3.67 |
-| Stroke | charges | age_group30 to 49 | -0.13 | -11.75 |
-| Stroke | charges | age_group50 to 69 | -0.18 | -16.36 |
-| Stroke | charges | age_group70 or Older | -0.23 | -20.89 |
-| Stroke | costs | severityModerate | 0.04 | 4.47 |
-| Stroke | costs | severityMajor | 0.09 | 9.83 |
-| Stroke | costs | severityExtreme | 0.31 | 35.93 |
-| Stroke | costs | age_group18 to 29 | -0.17 | -16.00 |
-| Stroke | costs | age_group30 to 49 | -0.25 | -22.07 |
-| Stroke | costs | age_group50 to 69 | -0.30 | -25.62 |
-| Stroke | costs | age_group70 or Older | -0.35 | -29.25 |
+| condition | outcome | term | estimate | conf_low | conf_high | percent_difference |
+|:---|:---|:---|---:|---:|---:|---:|
+| Heart failure | charges | severityModerate | 0.05 | 0.04 | 0.06 | 5.33 |
+| Heart failure | charges | severityMajor | 0.15 | 0.14 | 0.16 | 16.03 |
+| Heart failure | charges | severityExtreme | 0.31 | 0.30 | 0.32 | 35.98 |
+| Heart failure | charges | age_group18 to 29 | -0.07 | -0.16 | 0.03 | -6.42 |
+| Heart failure | charges | age_group30 to 49 | -0.07 | -0.15 | 0.02 | -6.36 |
+| Heart failure | charges | age_group50 to 69 | -0.07 | -0.15 | 0.01 | -6.86 |
+| Heart failure | charges | age_group70 or Older | -0.11 | -0.19 | -0.02 | -10.28 |
+| Heart failure | charges | los | 0.24 | 0.24 | 0.24 | 26.86 |
+| Heart failure | charges | los_sp | -0.19 | -0.19 | -0.19 | -17.21 |
+| Heart failure | costs | severityModerate | 0.05 | 0.04 | 0.06 | 5.53 |
+| Heart failure | costs | severityMajor | 0.15 | 0.14 | 0.16 | 15.94 |
+| Heart failure | costs | severityExtreme | 0.30 | 0.29 | 0.32 | 35.56 |
+| Heart failure | costs | age_group18 to 29 | -0.13 | -0.23 | -0.03 | -12.06 |
+| Heart failure | costs | age_group30 to 49 | -0.12 | -0.21 | -0.03 | -11.28 |
+| Heart failure | costs | age_group50 to 69 | -0.13 | -0.22 | -0.04 | -11.93 |
+| Heart failure | costs | age_group70 or Older | -0.17 | -0.26 | -0.08 | -15.30 |
+| Heart failure | costs | los | 0.27 | 0.26 | 0.27 | 30.37 |
+| Heart failure | costs | los_sp | -0.21 | -0.22 | -0.21 | -19.31 |
+| Kidney/UTI | charges | severityModerate | 0.04 | 0.03 | 0.05 | 3.69 |
+| Kidney/UTI | charges | severityMajor | 0.11 | 0.09 | 0.12 | 11.17 |
+| Kidney/UTI | charges | severityExtreme | 0.29 | 0.27 | 0.31 | 34.05 |
+| Kidney/UTI | charges | age_group18 to 29 | 0.18 | 0.16 | 0.20 | 19.73 |
+| Kidney/UTI | charges | age_group30 to 49 | 0.22 | 0.20 | 0.24 | 25.11 |
+| Kidney/UTI | charges | age_group50 to 69 | 0.24 | 0.22 | 0.26 | 26.73 |
+| Kidney/UTI | charges | age_group70 or Older | 0.21 | 0.19 | 0.22 | 22.89 |
+| Kidney/UTI | charges | los | 0.22 | 0.22 | 0.23 | 25.17 |
+| Kidney/UTI | charges | los_sp | -0.18 | -0.19 | -0.18 | -16.73 |
+| Kidney/UTI | costs | severityModerate | 0.03 | 0.02 | 0.04 | 2.99 |
+| Kidney/UTI | costs | severityMajor | 0.09 | 0.08 | 0.10 | 9.40 |
+| Kidney/UTI | costs | severityExtreme | 0.26 | 0.24 | 0.28 | 29.34 |
+| Kidney/UTI | costs | age_group18 to 29 | 0.01 | -0.02 | 0.03 | 0.91 |
+| Kidney/UTI | costs | age_group30 to 49 | 0.04 | 0.02 | 0.06 | 3.72 |
+| Kidney/UTI | costs | age_group50 to 69 | 0.05 | 0.03 | 0.07 | 5.54 |
+| Kidney/UTI | costs | age_group70 or Older | 0.02 | 0.00 | 0.04 | 1.68 |
+| Kidney/UTI | costs | los | 0.26 | 0.25 | 0.26 | 29.14 |
+| Kidney/UTI | costs | los_sp | -0.21 | -0.21 | -0.21 | -19.13 |
+| Respiratory infection | charges | severityModerate | 0.06 | 0.03 | 0.08 | 5.68 |
+| Respiratory infection | charges | severityMajor | 0.12 | 0.09 | 0.14 | 12.28 |
+| Respiratory infection | charges | severityExtreme | 0.28 | 0.25 | 0.31 | 32.32 |
+| Respiratory infection | charges | age_group18 to 29 | 0.24 | 0.21 | 0.27 | 26.92 |
+| Respiratory infection | charges | age_group30 to 49 | 0.26 | 0.24 | 0.28 | 29.89 |
+| Respiratory infection | charges | age_group50 to 69 | 0.29 | 0.27 | 0.31 | 34.14 |
+| Respiratory infection | charges | age_group70 or Older | 0.27 | 0.25 | 0.29 | 30.97 |
+| Respiratory infection | charges | los | 0.24 | 0.24 | 0.24 | 26.82 |
+| Respiratory infection | charges | los_sp | -0.20 | -0.20 | -0.19 | -17.76 |
+| Respiratory infection | costs | severityModerate | 0.04 | 0.01 | 0.07 | 4.44 |
+| Respiratory infection | costs | severityMajor | 0.14 | 0.11 | 0.17 | 15.02 |
+| Respiratory infection | costs | severityExtreme | 0.30 | 0.27 | 0.33 | 35.33 |
+| Respiratory infection | costs | age_group18 to 29 | 0.08 | 0.05 | 0.12 | 8.77 |
+| Respiratory infection | costs | age_group30 to 49 | 0.08 | 0.06 | 0.11 | 8.54 |
+| Respiratory infection | costs | age_group50 to 69 | 0.11 | 0.09 | 0.13 | 11.67 |
+| Respiratory infection | costs | age_group70 or Older | 0.09 | 0.07 | 0.11 | 9.16 |
+| Respiratory infection | costs | los | 0.27 | 0.26 | 0.27 | 30.48 |
+| Respiratory infection | costs | los_sp | -0.22 | -0.22 | -0.22 | -19.95 |
+| Sepsis | charges | severityModerate | 0.07 | 0.06 | 0.08 | 7.21 |
+| Sepsis | charges | severityMajor | 0.20 | 0.19 | 0.21 | 21.81 |
+| Sepsis | charges | severityExtreme | 0.47 | 0.46 | 0.48 | 59.58 |
+| Sepsis | charges | age_group18 to 29 | 0.18 | 0.16 | 0.20 | 19.75 |
+| Sepsis | charges | age_group30 to 49 | 0.20 | 0.18 | 0.21 | 21.72 |
+| Sepsis | charges | age_group50 to 69 | 0.20 | 0.19 | 0.22 | 22.75 |
+| Sepsis | charges | age_group70 or Older | 0.15 | 0.13 | 0.16 | 15.96 |
+| Sepsis | charges | los | 0.24 | 0.24 | 0.24 | 26.88 |
+| Sepsis | charges | los_sp | -0.19 | -0.19 | -0.19 | -17.57 |
+| Sepsis | costs | severityModerate | 0.06 | 0.05 | 0.07 | 6.47 |
+| Sepsis | costs | severityMajor | 0.18 | 0.17 | 0.20 | 20.22 |
+| Sepsis | costs | severityExtreme | 0.46 | 0.45 | 0.47 | 58.42 |
+| Sepsis | costs | age_group18 to 29 | 0.07 | 0.05 | 0.09 | 7.21 |
+| Sepsis | costs | age_group30 to 49 | 0.08 | 0.06 | 0.09 | 7.86 |
+| Sepsis | costs | age_group50 to 69 | 0.08 | 0.07 | 0.10 | 8.72 |
+| Sepsis | costs | age_group70 or Older | 0.03 | 0.01 | 0.05 | 3.14 |
+| Sepsis | costs | los | 0.27 | 0.27 | 0.27 | 30.87 |
+| Sepsis | costs | los_sp | -0.22 | -0.22 | -0.22 | -19.96 |
+| Stroke | charges | severityModerate | 0.04 | 0.03 | 0.05 | 4.24 |
+| Stroke | charges | severityMajor | 0.09 | 0.08 | 0.11 | 9.57 |
+| Stroke | charges | severityExtreme | 0.31 | 0.29 | 0.33 | 36.10 |
+| Stroke | charges | age_group18 to 29 | -0.04 | -0.17 | 0.09 | -3.67 |
+| Stroke | charges | age_group30 to 49 | -0.13 | -0.25 | 0.00 | -11.75 |
+| Stroke | charges | age_group50 to 69 | -0.18 | -0.30 | -0.06 | -16.36 |
+| Stroke | charges | age_group70 or Older | -0.23 | -0.35 | -0.12 | -20.89 |
+| Stroke | charges | los | 0.20 | 0.20 | 0.20 | 22.17 |
+| Stroke | charges | los_sp | -0.16 | -0.17 | -0.16 | -15.08 |
+| Stroke | costs | severityModerate | 0.04 | 0.03 | 0.06 | 4.47 |
+| Stroke | costs | severityMajor | 0.09 | 0.08 | 0.11 | 9.83 |
+| Stroke | costs | severityExtreme | 0.31 | 0.29 | 0.33 | 35.93 |
+| Stroke | costs | age_group18 to 29 | -0.17 | -0.32 | -0.03 | -16.00 |
+| Stroke | costs | age_group30 to 49 | -0.25 | -0.38 | -0.12 | -22.07 |
+| Stroke | costs | age_group50 to 69 | -0.30 | -0.43 | -0.16 | -25.62 |
+| Stroke | costs | age_group70 or Older | -0.35 | -0.48 | -0.21 | -29.25 |
+| Stroke | costs | los | 0.25 | 0.24 | 0.25 | 28.11 |
+| Stroke | costs | los_sp | -0.21 | -0.21 | -0.21 | -18.82 |
 
 For length of stay, we calculate the percentage change per additional
 hospital day before and after the 6-day knot.
