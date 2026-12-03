@@ -1,23 +1,26 @@
 Q2: Hospital Differences After Patient Case-Mix Adjustment
 ================
 Yulin Zhu
-2026-11-21
 
 # Research question
 
-How much of the between-hospital variation in billed charges and
-estimated costs remains after accounting for patient severity, age
-group, and length of stay? We analyze the five preselected APR-DRGs
-separately. This is an observational comparison, not a causal estimate
-of hospital effects. Charges are not patient payments; costs are state
-estimates.
+How much of the variation in hospital charges and costs remains after
+adjusting for patient severity, age group, and length of stay? We
+examine this question separately for five conditions.
 
 # 1. Setup and shared eligibility rules
 
 ``` r
 library(tidyverse)
+library(modelr)
 
-knitr::opts_chunk$set(fig.width = 9, fig.height = 5, message = FALSE, warning = FALSE)
+knitr::opts_chunk$set(
+  fig.width = 9,
+  fig.height = 5,
+  message = FALSE,
+  warning = FALSE
+)
+
 theme_set(theme_minimal())
 set.seed(8105)
 
@@ -26,35 +29,66 @@ dir.create("data", showWarnings = FALSE)
 sparcs_clean = read_csv(
   "data/sparcs_clean.csv",
   col_types = cols(
-    severity = col_factor(levels = c("Minor", "Moderate", "Major", "Extreme")),
-    ownership = col_factor(levels = c("Nonprofit", "Public")),
-    condition = col_factor(levels = c("Heart failure", "Respiratory infection", "Stroke", "Sepsis", "Kidney/UTI")),
-    age_group = col_factor(levels = c("0 to 17", "18 to 29", "30 to 49", "50 to 69", "70 or Older"))
+    severity = col_factor(
+      levels = c("Minor", "Moderate", "Major", "Extreme")
+    ),
+    ownership = col_factor(
+      levels = c("Nonprofit", "Public")
+    ),
+    condition = col_factor(
+      levels = c(
+        "Heart failure",
+        "Respiratory infection",
+        "Stroke",
+        "Sepsis",
+        "Kidney/UTI"
+      )
+    ),
+    age_group = col_factor(
+      levels = c(
+        "0 to 17",
+        "18 to 29",
+        "30 to 49",
+        "50 to 69",
+        "70 or Older"
+      )
+    )
   )
 )
 
-# Shared team rules: cost >= 500, >= 30 eligible stays per hospital-condition;
-# retain stays with charges below costs. Complete cases for both monetary outcomes
-# and model covariates ensure identical samples for charge and cost comparisons.
 base_stays = sparcs_clean |>
   filter(!is.na(costs), costs >= 500) |>
   add_count(condition, hosp_id, name = "hospital_volume") |>
   filter(hospital_volume >= 30) |>
-  filter(!is.na(hosp_id), !is.na(charges), charges > 0,
-         !is.na(severity), !is.na(age_group), !is.na(los), los >= 0) |>
+  filter(
+    !is.na(condition),
+    !is.na(hosp_id),
+    !is.na(charges),
+    charges > 0,
+    !is.na(severity),
+    !is.na(age_group),
+    !is.na(los),
+    los >= 0
+  ) |>
   mutate(
     hosp_id = factor(hosp_id),
-    log_los = log1p(los),
-    # Knot at 7 days; used only in sensitivity / CV models.
-    los_after_7 = pmax(log_los - log1p(7), 0),
-    region = if_else(hospital_service_area == "New York City", "NYC", "Rest of state"),
+    los_sp = (los > 6) * (los - 6),
+    region = if_else(
+      hospital_service_area == "New York City",
+      "NYC",
+      "Rest of state"
+    ),
     log_charges = log(charges),
     log_costs = log(costs)
   )
 
 base_stays |>
   group_by(condition) |>
-  summarize(stays = n(), hospitals = n_distinct(hosp_id), .groups = "drop") |>
+  summarize(
+    stays = n(),
+    hospitals = n_distinct(hosp_id),
+    .groups = "drop"
+  ) |>
   knitr::kable()
 ```
 
@@ -66,63 +100,111 @@ base_stays |>
 | Sepsis                | 130829 |       164 |
 | Kidney/UTI            |  29740 |       148 |
 
-The `hospital_volume >= 30` rule is applied **before** complete-case
-exclusions, to remain consistent with Q1. We explicitly report the final
-model sample sizes; exclusion of missing model covariates may reduce
-them slightly. Costs under \$500 are removed, and stays with charges
-lower than costs remain included.
+We follow the same eligibility rules as Q1. We exclude stays with costs
+below \$500 and hospital-condition groups with fewer than 30 eligible
+stays. We also remove observations with missing model variables.
 
-# 2. Three nested regression models per condition
+# 2. Regression models
 
-For each condition, we fit the following models separately for
-**log(charges)** and **log(costs)**:
+For each condition, we fit three models for log charges and log costs:
 
-- **M0 (hospital only):** outcome ~ hospital, describing unadjusted
-  hospital differences on the log scale.
-- **M1 (patient characteristics only):** outcome ~ severity + age
-  group + log(1 + length of stay).
-- **M2 (combined):** outcome ~ hospital + severity + age group + log(1 +
-  length of stay).
+- M0: hospital only.
+- M1: patient severity, age group, and length of stay.
+- M2: hospital and patient characteristics.
 
-The hospital coefficients in M2 describe adjusted *associations*
-relative to the model reference hospital. Length of stay is partly
-determined by care and therefore should not be interpreted as a pure
-pre-admission case-mix characteristic. A secondary model without LOS is
-included later as a sensitivity check.
+We use a piecewise linear term for length of stay with a knot at 6 days,
+consistent with the other parts of our project.
 
 ``` r
 fit_one = function(d, outcome) {
-  y = paste0("log_", outcome)
-  f0 = as.formula(paste(y, "~ hosp_id"))
-  f1 = as.formula(paste(y, "~ severity + age_group + log_los"))
-  f2 = as.formula(paste(y, "~ hosp_id + severity + age_group + log_los"))
 
-  m0 = lm(f0, data = d)
-  m1 = lm(f1, data = d)
-  m2 = lm(f2, data = d)
+  if (outcome == "charges") {
+
+    m0 = lm(
+      log_charges ~ hosp_id,
+      data = d
+    )
+
+    m1 = lm(
+      log_charges ~ severity + age_group + los + los_sp,
+      data = d
+    )
+
+    m2 = lm(
+      log_charges ~ hosp_id + severity + age_group + los + los_sp,
+      data = d
+    )
+
+  } else {
+
+    m0 = lm(
+      log_costs ~ hosp_id,
+      data = d
+    )
+
+    m1 = lm(
+      log_costs ~ severity + age_group + los + los_sp,
+      data = d
+    )
+
+    m2 = lm(
+      log_costs ~ hosp_id + severity + age_group + los + los_sp,
+      data = d
+    )
+  }
+
   list(m0 = m0, m1 = m1, m2 = m2)
 }
 
-condition_data = split(base_stays, as.character(base_stays$condition), drop = TRUE) |>
-  lapply(droplevels)
-model_fits = list()
-for (condition_name in names(condition_data)) {
-  model_fits[[condition_name]] = list(
-    charges = fit_one(condition_data[[condition_name]], "charges"),
-    costs = fit_one(condition_data[[condition_name]], "costs")
-  )
-}
+# [not in class] Split data and remove unused factor levels.
+condition_data = split(
+  base_stays,
+  as.character(base_stays$condition),
+  drop = TRUE
+) |>
+  map(droplevels)
 
-model_summary = purrr::imap_dfr(model_fits, function(by_outcome, condition_name) {
-  purrr::imap_dfr(by_outcome, function(models, outcome) {
-    purrr::imap_dfr(models, function(fit, name) {
-      tibble(condition = condition_name, outcome = outcome, model = name,
-             n_stays = nobs(fit), r_squared = summary(fit)$r.squared,
-             adjusted_r_squared = summary(fit)$adj.r.squared,
-             residual_sd = sigma(fit))
-    })
-  })
-})
+# [not in class] Use imap to retain condition names.
+model_fits = purrr::imap(
+  condition_data,
+  function(d, condition_name) {
+
+    list(
+      charges = fit_one(d, "charges"),
+      costs = fit_one(d, "costs")
+    )
+  }
+)
+
+# [not in class] Use imap_dfr to combine named model results.
+model_summary = purrr::imap_dfr(
+  model_fits,
+  function(by_outcome, condition_name) {
+
+    purrr::imap_dfr(
+      by_outcome,
+      function(models, outcome) {
+
+        purrr::imap_dfr(
+          models,
+          function(fit, name) {
+
+            tibble(
+              condition = condition_name,
+              outcome = outcome,
+              model = name,
+              n_stays = nobs(fit),
+              r_squared = summary(fit)$r.squared,
+              adjusted_r_squared = summary(fit)$adj.r.squared,
+              residual_sd = summary(fit)$sigma
+            )
+          }
+        )
+      }
+    )
+  }
+)
+
 model_summary |>
   arrange(condition, outcome, model) |>
   knitr::kable(digits = 3)
@@ -131,153 +213,238 @@ model_summary |>
 | condition | outcome | model | n_stays | r_squared | adjusted_r_squared | residual_sd |
 |:---|:---|:---|---:|---:|---:|---:|
 | Heart failure | charges | m0 | 59327 | 0.466 | 0.465 | 0.657 |
-| Heart failure | charges | m1 | 59327 | 0.526 | 0.526 | 0.619 |
-| Heart failure | charges | m2 | 59327 | 0.922 | 0.922 | 0.251 |
+| Heart failure | charges | m1 | 59327 | 0.507 | 0.507 | 0.631 |
+| Heart failure | charges | m2 | 59327 | 0.906 | 0.906 | 0.276 |
 | Heart failure | costs | m0 | 59327 | 0.337 | 0.335 | 0.709 |
-| Heart failure | costs | m1 | 59327 | 0.624 | 0.624 | 0.533 |
-| Heart failure | costs | m2 | 59327 | 0.904 | 0.903 | 0.270 |
+| Heart failure | costs | m1 | 59327 | 0.604 | 0.604 | 0.548 |
+| Heart failure | costs | m2 | 59327 | 0.883 | 0.883 | 0.297 |
 | Kidney/UTI | charges | m0 | 29740 | 0.474 | 0.471 | 0.583 |
-| Kidney/UTI | charges | m1 | 29740 | 0.441 | 0.441 | 0.600 |
-| Kidney/UTI | charges | m2 | 29740 | 0.890 | 0.889 | 0.267 |
+| Kidney/UTI | charges | m1 | 29740 | 0.429 | 0.428 | 0.606 |
+| Kidney/UTI | charges | m2 | 29740 | 0.877 | 0.876 | 0.282 |
 | Kidney/UTI | costs | m0 | 29740 | 0.364 | 0.361 | 0.626 |
-| Kidney/UTI | costs | m1 | 29740 | 0.565 | 0.565 | 0.517 |
-| Kidney/UTI | costs | m2 | 29740 | 0.883 | 0.883 | 0.268 |
+| Kidney/UTI | costs | m1 | 29740 | 0.550 | 0.550 | 0.526 |
+| Kidney/UTI | costs | m2 | 29740 | 0.866 | 0.866 | 0.287 |
 | Respiratory infection | charges | m0 | 34603 | 0.416 | 0.413 | 0.663 |
-| Respiratory infection | charges | m1 | 34603 | 0.473 | 0.473 | 0.628 |
-| Respiratory infection | charges | m2 | 34603 | 0.897 | 0.896 | 0.279 |
+| Respiratory infection | charges | m1 | 34603 | 0.459 | 0.459 | 0.637 |
+| Respiratory infection | charges | m2 | 34603 | 0.879 | 0.878 | 0.302 |
 | Respiratory infection | costs | m0 | 34603 | 0.264 | 0.261 | 0.713 |
-| Respiratory infection | costs | m1 | 34603 | 0.617 | 0.617 | 0.513 |
-| Respiratory infection | costs | m2 | 34603 | 0.872 | 0.871 | 0.297 |
+| Respiratory infection | costs | m1 | 34603 | 0.595 | 0.595 | 0.528 |
+| Respiratory infection | costs | m2 | 34603 | 0.848 | 0.847 | 0.324 |
 | Sepsis | charges | m0 | 130829 | 0.371 | 0.370 | 0.757 |
-| Sepsis | charges | m1 | 130829 | 0.582 | 0.582 | 0.617 |
-| Sepsis | charges | m2 | 130829 | 0.899 | 0.899 | 0.303 |
+| Sepsis | charges | m1 | 130829 | 0.560 | 0.560 | 0.633 |
+| Sepsis | charges | m2 | 130829 | 0.880 | 0.879 | 0.331 |
 | Sepsis | costs | m0 | 130829 | 0.256 | 0.255 | 0.812 |
-| Sepsis | costs | m1 | 130829 | 0.693 | 0.693 | 0.521 |
-| Sepsis | costs | m2 | 130829 | 0.885 | 0.885 | 0.320 |
+| Sepsis | costs | m1 | 130829 | 0.666 | 0.666 | 0.543 |
+| Sepsis | costs | m2 | 130829 | 0.860 | 0.860 | 0.352 |
 | Stroke | charges | m0 | 26048 | 0.464 | 0.462 | 0.612 |
-| Stroke | charges | m1 | 26048 | 0.443 | 0.443 | 0.622 |
-| Stroke | charges | m2 | 26048 | 0.861 | 0.861 | 0.311 |
+| Stroke | charges | m1 | 26048 | 0.431 | 0.431 | 0.629 |
+| Stroke | charges | m2 | 26048 | 0.847 | 0.846 | 0.327 |
 | Stroke | costs | m0 | 26048 | 0.304 | 0.301 | 0.705 |
-| Stroke | costs | m1 | 26048 | 0.586 | 0.586 | 0.542 |
-| Stroke | costs | m2 | 26048 | 0.833 | 0.832 | 0.345 |
+| Stroke | costs | m1 | 26048 | 0.570 | 0.570 | 0.553 |
+| Stroke | costs | m2 | 26048 | 0.814 | 0.813 | 0.364 |
 
-# 3. Nested-model ANOVA: contribution of hospital identity
+# 3. Nested-model ANOVA
 
-M1 is nested within M2. The partial F-test compares those two models on
-the same observations. A small p-value indicates that adding hospital
-fixed effects improves in-sample fit, conditional on the included
-patient characteristics. This is **not** proof of causal differences
-between hospitals.
+We compare M1 and M2 using an F-test to examine whether adding hospital
+identity improves model fit after adjusting for patient characteristics.
 
 ``` r
-anova_results = purrr::imap_dfr(model_fits, function(by_outcome, condition_name) {
-  purrr::imap_dfr(by_outcome, function(models, outcome) {
-    test = anova(models$m1, models$m2)
-    tibble(condition = condition_name, outcome = outcome,
-           df_added = test$Df[2], f_statistic = test$F[2],
-           p_value = test$`Pr(>F)`[2],
-           r2_patient_only = summary(models$m1)$r.squared,
-           r2_with_hospital = summary(models$m2)$r.squared,
-           delta_r2 = summary(models$m2)$r.squared - summary(models$m1)$r.squared)
-  })
-})
-anova_results |> knitr::kable(digits = 4)
+# [not in class] Use imap_dfr to combine ANOVA results.
+anova_results = purrr::imap_dfr(
+  model_fits,
+  function(by_outcome, condition_name) {
+
+    purrr::imap_dfr(
+      by_outcome,
+      function(models, outcome) {
+
+        test = anova(models$m1, models$m2)
+
+        tibble(
+          condition = condition_name,
+          outcome = outcome,
+          df_added = test$Df[2],
+          f_statistic = test$F[2],
+          p_value = test$`Pr(>F)`[2],
+          r2_patient_only = summary(models$m1)$r.squared,
+          r2_with_hospital = summary(models$m2)$r.squared,
+          delta_r2 =
+            summary(models$m2)$r.squared -
+            summary(models$m1)$r.squared
+        )
+      }
+    )
+  }
+)
+
+anova_results |>
+  mutate(
+    p_value = format.pval(p_value, digits = 3, eps = 0.001)
+  ) |>
+  knitr::kable(digits = 4)
 ```
 
 | condition | outcome | df_added | f_statistic | p_value | r2_patient_only | r2_with_hospital | delta_r2 |
-|:---|:---|---:|---:|---:|---:|---:|---:|
-| Heart failure | charges | 158 | 1904.4105 | 0 | 0.5261 | 0.9221 | 0.3961 |
-| Heart failure | costs | 158 | 1085.8704 | 0 | 0.6240 | 0.9036 | 0.2796 |
-| Kidney/UTI | charges | 147 | 817.9820 | 0 | 0.4407 | 0.8896 | 0.4489 |
-| Kidney/UTI | costs | 147 | 547.6818 | 0 | 0.5654 | 0.8832 | 0.3178 |
-| Respiratory infection | charges | 155 | 912.0085 | 0 | 0.4732 | 0.8968 | 0.4236 |
-| Respiratory infection | costs | 155 | 442.7857 | 0 | 0.6167 | 0.8719 | 0.2552 |
-| Sepsis | charges | 163 | 2532.4300 | 0 | 0.5816 | 0.8994 | 0.3178 |
-| Sepsis | costs | 163 | 1335.6082 | 0 | 0.6928 | 0.8848 | 0.1920 |
-| Stroke | charges | 125 | 625.4311 | 0 | 0.4432 | 0.8614 | 0.4182 |
-| Stroke | costs | 125 | 306.5076 | 0 | 0.5864 | 0.8331 | 0.2467 |
+|:---|:---|---:|---:|:---|---:|---:|---:|
+| Heart failure | charges | 158 | 1595.0427 | \<0.001 | 0.5070 | 0.9063 | 0.3993 |
+| Heart failure | costs | 158 | 898.2913 | \<0.001 | 0.6037 | 0.8834 | 0.2797 |
+| Kidney/UTI | charges | 147 | 733.0866 | \<0.001 | 0.4287 | 0.8769 | 0.4483 |
+| Kidney/UTI | costs | 147 | 476.0066 | \<0.001 | 0.5500 | 0.8663 | 0.3163 |
+| Respiratory infection | charges | 155 | 769.2011 | \<0.001 | 0.4590 | 0.8788 | 0.4198 |
+| Respiratory infection | costs | 155 | 370.4803 | \<0.001 | 0.5948 | 0.8481 | 0.2533 |
+| Sepsis | charges | 163 | 2130.9040 | \<0.001 | 0.5597 | 0.8796 | 0.3200 |
+| Sepsis | costs | 163 | 1113.7343 | \<0.001 | 0.6664 | 0.8604 | 0.1940 |
+| Stroke | charges | 125 | 564.9998 | \<0.001 | 0.4309 | 0.8472 | 0.4164 |
+| Stroke | costs | 125 | 271.9325 | \<0.001 | 0.5699 | 0.8140 | 0.2440 |
+
+A larger R-squared and a small p-value suggest that hospital identity
+provides additional information beyond the included patient
+characteristics.
 
 # 4. Adjusted hospital scores and before/after gaps
 
-To make scores comparable, we use a **common case-mix reference** within
-each condition: the average predicted log outcome across all eligible
-stays, with hospital identity set to the same hospital. In this additive
-model, that score equals a hospital fixed effect plus the **mean
-patient-only linear predictor**, so it can be calculated without
-constructing a very large patient-by-hospital grid. After
-exponentiating, the score is a **case-mix-standardized geometric mean**
-in dollars, not a median or an expected arithmetic mean.
+We calculate adjusted hospital scores using the same patient mix for
+every hospital. We then compare the P90/P10 ratios before and after
+adjustment.
 
-For a fair before/after comparison, we calculate unadjusted hospital
-**geometric means** from M0 (not Q1’s raw medians), then compare P90/P10
-ratios of the same type of hospital score with and without adjustment.
-Each hospital contributes once. A negative reduction indicates that
-adjusted gaps grew.
+A smaller P90/P10 ratio indicates less variation between hospitals.
 
 ``` r
+# [not in class] Model-based standardization to a common patient mix.
 score_hospitals = function(d, fits, outcome, condition_name) {
-  hospitals = tibble(hosp_id = levels(d$hosp_id))
-  # Standardize everyone to one common reference patient distribution.
-  # M2 is additive on log scale, so average across actual patients is efficient.
-  reference = d[1, , drop = FALSE]
-  reference$severity = factor(levels(d$severity)[1], levels = levels(d$severity))
-  reference$age_group = factor(levels(d$age_group)[1], levels = levels(d$age_group))
-  reference$log_los = 0
-  reference$hosp_id = factor(levels(d$hosp_id)[1], levels = levels(d$hosp_id))
 
-  # Average patient contribution via predictions with reference hospital held fixed.
-  d_reference_hosp = d
-  d_reference_hosp$hosp_id = factor(levels(d$hosp_id)[1], levels = levels(d$hosp_id))
-  patient_reference_average = mean(predict(fits$m2, newdata = d_reference_hosp))
-  baseline_at_reference = as.numeric(predict(fits$m2, newdata = reference))
-  hospital_effect_offset = patient_reference_average - baseline_at_reference
+  hospitals = tibble(
+    hosp_id = levels(d$hosp_id)
+  )
 
-  # Every hospital has a separate predicted log outcome from M0 and M2.
-  hospital_reference = reference[rep(1, nrow(hospitals)), , drop = FALSE]
-  hospital_reference$hosp_id = factor(hospitals$hosp_id, levels = levels(d$hosp_id))
+  first_hospital = levels(d$hosp_id)[1]
+
+  common_patients = d
+
+  common_patients$hosp_id = factor(
+    first_hospital,
+    levels = levels(d$hosp_id)
+  )
+
+  common_average = mean(
+    predict(fits$m2, newdata = common_patients)
+  )
+
+  one_patient = common_patients[1, , drop = FALSE]
+
+  offset = common_average -
+    as.numeric(
+      predict(fits$m2, newdata = one_patient)
+    )
+
+  hospital_reference = one_patient[
+    rep(1, nrow(hospitals)), ,
+    drop = FALSE
+  ]
+
+  hospital_reference$hosp_id = factor(
+    hospitals$hosp_id,
+    levels = levels(d$hosp_id)
+  )
 
   hospitals |>
     mutate(
-      unadjusted = exp(as.numeric(predict(fits$m0, newdata = hospital_reference))),
-      adjusted = exp(as.numeric(predict(fits$m2, newdata = hospital_reference)) + hospital_effect_offset),
+      unadjusted = exp(
+        as.numeric(
+          predict(fits$m0, newdata = hospital_reference)
+        )
+      ),
+      adjusted = exp(
+        as.numeric(
+          predict(fits$m2, newdata = hospital_reference)
+        ) + offset
+      ),
       outcome = outcome,
       condition = condition_name
     )
 }
 
-hospital_scores_long = purrr::imap_dfr(model_fits, function(by_outcome, condition_name) {
-  d = condition_data[[condition_name]]
-  purrr::imap_dfr(by_outcome, function(models, outcome) {
-    score_hospitals(d, models, outcome, condition_name)
-  })
-})
+# [not in class] Combine standardized scores across conditions.
+hospital_scores_long = purrr::imap_dfr(
+  model_fits,
+  function(by_outcome, condition_name) {
+
+    d = condition_data[[condition_name]]
+
+    purrr::imap_dfr(
+      by_outcome,
+      function(models, outcome) {
+
+        score_hospitals(
+          d,
+          models,
+          outcome,
+          condition_name
+        )
+      }
+    )
+  }
+)
 
 hospital_scores = hospital_scores_long |>
-  pivot_wider(names_from = outcome, values_from = c(unadjusted, adjusted),
-              names_glue = "{outcome}_{.value}") |>
-  mutate(hosp_id = as.numeric(as.character(hosp_id)))
+  pivot_wider(
+    names_from = outcome,
+    values_from = c(unadjusted, adjusted),
+    names_glue = "{outcome}_{.value}"
+  ) |>
+  mutate(
+    hosp_id = as.numeric(as.character(hosp_id))
+  )
 
-# Q1 export supplies names, raw medians, volumes and context; it also retains
-# low-volume combinations, so join only eligible hospital-condition pairs.
-q1_hospitals = read_csv("data/hospital_medians.csv", show_col_types = FALSE) |>
+q1_hospitals = read_csv(
+  "data/hospital_medians.csv",
+  show_col_types = FALSE
+) |>
   filter(enough_cases) |>
   distinct(condition, hosp_id, .keep_all = TRUE) |>
-  select(condition, hosp_id, facility_name, n, ownership, region,
-         median_charges, median_costs)
+  select(
+    condition,
+    hosp_id,
+    facility_name,
+    n,
+    ownership,
+    region,
+    median_charges,
+    median_costs
+  )
 
 hospital_adjusted = hospital_scores |>
-  left_join(q1_hospitals, by = c("condition", "hosp_id")) |>
-  select(condition, hosp_id, facility_name, n, ownership, region,
-         median_charges, median_costs,
-         charges_unadjusted, charges_adjusted,
-         costs_unadjusted, costs_adjusted) |>
+  left_join(
+    q1_hospitals,
+    by = c("condition", "hosp_id")
+  ) |>
+  select(
+    condition,
+    hosp_id,
+    facility_name,
+    n,
+    ownership,
+    region,
+    median_charges,
+    median_costs,
+    charges_unadjusted,
+    charges_adjusted,
+    costs_unadjusted,
+    costs_adjusted
+  ) |>
   arrange(condition, hosp_id)
 
-write_csv(hospital_adjusted, "data/hospital_adjusted.csv")
+write_csv(
+  hospital_adjusted,
+  "data/hospital_adjusted.csv"
+)
 
-# Positive = hospital gap narrowed after adjustment.
 ratio90_10 = function(x) {
-  as.numeric(quantile(x, 0.9, na.rm = TRUE) / quantile(x, 0.1, na.rm = TRUE))
+
+  as.numeric(
+    quantile(x, 0.9, na.rm = TRUE) /
+    quantile(x, 0.1, na.rm = TRUE)
+  )
 }
 
 gap_summary = hospital_scores_long |>
@@ -286,245 +453,596 @@ gap_summary = hospital_scores_long |>
     n_hospitals = n(),
     p90_p10_before = ratio90_10(unadjusted),
     p90_p10_after = ratio90_10(adjusted),
-    percent_gap_reduction = 100 * (p90_p10_before - p90_p10_after) / p90_p10_before,
+    percent_gap_reduction =
+      100 * (p90_p10_before - p90_p10_after) /
+      p90_p10_before,
     .groups = "drop"
   )
 
-gap_summary |> knitr::kable(digits = 2)
+gap_summary |>
+  knitr::kable(digits = 2)
 ```
 
 | condition | outcome | n_hospitals | p90_p10_before | p90_p10_after | percent_gap_reduction |
 |:---|:---|---:|---:|---:|---:|
-| Heart failure | charges | 159 | 5.66 | 4.71 | 16.78 |
-| Heart failure | costs | 159 | 4.06 | 3.51 | 13.64 |
-| Kidney/UTI | charges | 148 | 5.02 | 4.53 | 9.64 |
-| Kidney/UTI | costs | 148 | 3.70 | 3.35 | 9.40 |
-| Respiratory infection | charges | 156 | 4.76 | 4.49 | 5.55 |
-| Respiratory infection | costs | 156 | 3.37 | 2.93 | 13.18 |
-| Sepsis | charges | 164 | 5.98 | 4.76 | 20.48 |
-| Sepsis | costs | 164 | 4.07 | 3.03 | 25.62 |
-| Stroke | charges | 126 | 4.72 | 3.74 | 20.78 |
-| Stroke | costs | 126 | 4.19 | 3.07 | 26.76 |
+| Heart failure | charges | 159 | 5.66 | 4.68 | 17.26 |
+| Heart failure | costs | 159 | 4.06 | 3.46 | 14.81 |
+| Kidney/UTI | charges | 148 | 5.02 | 4.48 | 10.61 |
+| Kidney/UTI | costs | 148 | 3.70 | 3.32 | 10.17 |
+| Respiratory infection | charges | 156 | 4.76 | 4.42 | 7.10 |
+| Respiratory infection | costs | 156 | 3.37 | 2.96 | 12.25 |
+| Sepsis | charges | 164 | 5.98 | 4.68 | 21.76 |
+| Sepsis | costs | 164 | 4.07 | 3.11 | 23.55 |
+| Stroke | charges | 126 | 4.72 | 3.76 | 20.31 |
+| Stroke | costs | 126 | 4.19 | 3.07 | 26.84 |
 
-**Important:** The adjusted scores above use geometric means from
-log-linear regression. They must not be labeled adjusted medians or
-directly compared numerically with Q1’s median-based P90/P10 as though
-they were the same estimand.
+Both the unadjusted and adjusted hospital scores are based on geometric
+means. These scores differ from the raw hospital medians reported in Q1.
 
 ``` r
 gap_summary |>
-  select(condition, outcome, Before = p90_p10_before, After = p90_p10_after) |>
-  pivot_longer(c(Before, After), names_to = "adjustment", values_to = "ratio") |>
-  ggplot(aes(condition, ratio, fill = adjustment)) +
+  select(
+    condition,
+    outcome,
+    Before = p90_p10_before,
+    After = p90_p10_after
+  ) |>
+  pivot_longer(
+    c(Before, After),
+    names_to = "adjustment",
+    values_to = "ratio"
+  ) |>
+  mutate(
+    adjustment = factor(
+      adjustment,
+      levels = c("Before", "After")
+    )
+  ) |>
+  ggplot(
+    aes(
+      x = condition,
+      y = ratio,
+      fill = adjustment
+    )
+  ) +
   geom_col(position = "dodge") +
   facet_wrap(~ outcome) +
-  labs(title = "Between-hospital P90/P10: before and after case-mix adjustment",
-       subtitle = "Geometric mean-based hospital scores; positive narrowing is not guaranteed",
-       x = NULL, y = "P90/P10") +
-  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+  labs(
+    title = "Hospital differences before and after adjustment",
+    subtitle = "P90/P10 ratios based on geometric mean hospital scores",
+    x = NULL,
+    y = "P90/P10",
+    fill = "Adjustment"
+  ) +
+  theme(
+    axis.text.x = element_text(
+      angle = 30,
+      hjust = 1
+    )
+  )
 ```
 
 ![](q2_adjusted_files/figure-gfm/gap-plot-1.png)<!-- -->
 
 # 5. Patient predictors
 
-The regression coefficients are on a log scale. For categorical levels,
-`100 * (exp(beta) - 1)` is the conditional percent difference relative
-to the baseline. For `log_los`, an increment of one unit in log(1 + LOS)
-has the analogous interpretation; do **not** interpret this as one extra
-hospital day.
+We examine how patient severity, age group, and length of stay are
+associated with charges and costs.
+
+Since the outcomes are log-transformed, we convert the regression
+coefficients into percentage differences.
 
 ``` r
-patient_coefficients = purrr::imap_dfr(model_fits, function(by_outcome, condition_name) {
-  purrr::imap_dfr(by_outcome, function(models, outcome) {
-    tibble(term = names(coef(models$m2)), estimate = unname(coef(models$m2))) |>
-      filter(str_detect(term, "^(severity|age_group|log_los)")) |>
-      mutate(condition = condition_name, outcome = outcome,
-             percent_difference = 100 * (exp(estimate) - 1))
-  })
-})
-patient_coefficients |> knitr::kable(digits = 2)
+# [not in class] Combine coefficients from named model lists.
+patient_coefficients = purrr::imap_dfr(
+  model_fits,
+  function(by_outcome, condition_name) {
+
+    purrr::imap_dfr(
+      by_outcome,
+      function(models, outcome) {
+
+        broom::tidy(models$m2) |>
+          filter(
+            str_detect(term, "^(severity|age_group)")
+          ) |>
+          mutate(
+            condition = condition_name,
+            outcome = outcome,
+            percent_difference =
+              100 * (exp(estimate) - 1)
+          ) |>
+          select(
+            condition,
+            outcome,
+            term,
+            estimate,
+            percent_difference
+          )
+      }
+    )
+  }
+)
+
+patient_coefficients |>
+  knitr::kable(digits = 2)
 ```
 
-| term | estimate | condition | outcome | percent_difference |
-|:---|---:|:---|:---|---:|
-| severityModerate | 0.04 | Heart failure | charges | 4.34 |
-| severityMajor | 0.12 | Heart failure | charges | 13.22 |
-| severityExtreme | 0.26 | Heart failure | charges | 30.10 |
-| age_group18 to 29 | -0.09 | Heart failure | charges | -8.44 |
-| age_group30 to 49 | -0.09 | Heart failure | charges | -8.60 |
-| age_group50 to 69 | -0.10 | Heart failure | charges | -9.56 |
-| age_group70 or Older | -0.14 | Heart failure | charges | -13.14 |
-| log_los | 0.94 | Heart failure | charges | 155.15 |
-| severityModerate | 0.05 | Heart failure | costs | 4.86 |
-| severityMajor | 0.13 | Heart failure | costs | 13.48 |
-| severityExtreme | 0.26 | Heart failure | costs | 29.31 |
-| age_group18 to 29 | -0.14 | Heart failure | costs | -12.95 |
-| age_group30 to 49 | -0.13 | Heart failure | costs | -12.46 |
-| age_group50 to 69 | -0.15 | Heart failure | costs | -13.55 |
-| age_group70 or Older | -0.19 | Heart failure | costs | -17.00 |
-| log_los | 1.02 | Heart failure | costs | 176.82 |
-| severityModerate | 0.03 | Kidney/UTI | charges | 2.61 |
-| severityMajor | 0.08 | Kidney/UTI | charges | 8.56 |
-| severityExtreme | 0.23 | Kidney/UTI | charges | 26.25 |
-| age_group18 to 29 | 0.20 | Kidney/UTI | charges | 22.04 |
-| age_group30 to 49 | 0.24 | Kidney/UTI | charges | 27.17 |
-| age_group50 to 69 | 0.25 | Kidney/UTI | charges | 27.86 |
-| age_group70 or Older | 0.21 | Kidney/UTI | charges | 23.75 |
-| log_los | 0.87 | Kidney/UTI | charges | 139.33 |
-| severityModerate | 0.02 | Kidney/UTI | costs | 2.09 |
-| severityMajor | 0.07 | Kidney/UTI | costs | 6.91 |
-| severityExtreme | 0.19 | Kidney/UTI | costs | 20.57 |
-| age_group18 to 29 | 0.03 | Kidney/UTI | costs | 3.00 |
-| age_group30 to 49 | 0.05 | Kidney/UTI | costs | 5.63 |
-| age_group50 to 69 | 0.06 | Kidney/UTI | costs | 6.66 |
-| age_group70 or Older | 0.03 | Kidney/UTI | costs | 2.67 |
-| log_los | 0.97 | Kidney/UTI | costs | 164.86 |
-| severityModerate | 0.06 | Respiratory infection | charges | 6.20 |
-| severityMajor | 0.12 | Respiratory infection | charges | 12.44 |
-| severityExtreme | 0.26 | Respiratory infection | charges | 29.69 |
-| age_group18 to 29 | 0.23 | Respiratory infection | charges | 26.01 |
-| age_group30 to 49 | 0.26 | Respiratory infection | charges | 29.29 |
-| age_group50 to 69 | 0.28 | Respiratory infection | charges | 32.80 |
-| age_group70 or Older | 0.25 | Respiratory infection | charges | 28.61 |
-| log_los | 0.90 | Respiratory infection | charges | 145.72 |
-| severityModerate | 0.05 | Respiratory infection | costs | 5.24 |
-| severityMajor | 0.14 | Respiratory infection | costs | 15.48 |
-| severityExtreme | 0.28 | Respiratory infection | costs | 32.78 |
-| age_group18 to 29 | 0.08 | Respiratory infection | costs | 8.04 |
-| age_group30 to 49 | 0.08 | Respiratory infection | costs | 8.34 |
-| age_group50 to 69 | 0.10 | Respiratory infection | costs | 10.99 |
-| age_group70 or Older | 0.07 | Respiratory infection | costs | 7.74 |
-| log_los | 0.98 | Respiratory infection | costs | 166.71 |
-| severityModerate | 0.07 | Sepsis | charges | 7.26 |
-| severityMajor | 0.19 | Sepsis | charges | 20.41 |
-| severityExtreme | 0.43 | Sepsis | charges | 53.87 |
-| age_group18 to 29 | 0.17 | Sepsis | charges | 19.07 |
-| age_group30 to 49 | 0.19 | Sepsis | charges | 21.03 |
-| age_group50 to 69 | 0.19 | Sepsis | charges | 21.31 |
-| age_group70 or Older | 0.14 | Sepsis | charges | 14.72 |
-| log_los | 0.92 | Sepsis | charges | 150.58 |
-| severityModerate | 0.07 | Sepsis | costs | 7.09 |
-| severityMajor | 0.18 | Sepsis | costs | 19.87 |
-| severityExtreme | 0.43 | Sepsis | costs | 53.11 |
-| age_group18 to 29 | 0.06 | Sepsis | costs | 6.60 |
-| age_group30 to 49 | 0.07 | Sepsis | costs | 7.37 |
-| age_group50 to 69 | 0.07 | Sepsis | costs | 7.73 |
-| age_group70 or Older | 0.02 | Sepsis | costs | 2.51 |
-| log_los | 1.00 | Sepsis | costs | 171.81 |
-| severityModerate | 0.03 | Stroke | charges | 2.91 |
-| severityMajor | 0.06 | Stroke | charges | 5.82 |
-| severityExtreme | 0.24 | Stroke | charges | 27.57 |
-| age_group18 to 29 | -0.03 | Stroke | charges | -2.80 |
-| age_group30 to 49 | -0.12 | Stroke | charges | -11.23 |
-| age_group50 to 69 | -0.18 | Stroke | charges | -16.37 |
-| age_group70 or Older | -0.24 | Stroke | charges | -21.26 |
-| log_los | 0.78 | Stroke | charges | 117.22 |
-| severityModerate | 0.04 | Stroke | costs | 3.85 |
-| severityMajor | 0.06 | Stroke | costs | 6.60 |
-| severityExtreme | 0.23 | Stroke | costs | 25.45 |
-| age_group18 to 29 | -0.17 | Stroke | costs | -15.28 |
-| age_group30 to 49 | -0.25 | Stroke | costs | -21.99 |
-| age_group50 to 69 | -0.30 | Stroke | costs | -26.02 |
-| age_group70 or Older | -0.35 | Stroke | costs | -29.75 |
-| log_los | 0.92 | Stroke | costs | 149.85 |
+| condition | outcome | term | estimate | percent_difference |
+|:---|:---|:---|---:|---:|
+| Heart failure | charges | severityModerate | 0.05 | 5.33 |
+| Heart failure | charges | severityMajor | 0.15 | 16.03 |
+| Heart failure | charges | severityExtreme | 0.31 | 35.98 |
+| Heart failure | charges | age_group18 to 29 | -0.07 | -6.42 |
+| Heart failure | charges | age_group30 to 49 | -0.07 | -6.36 |
+| Heart failure | charges | age_group50 to 69 | -0.07 | -6.86 |
+| Heart failure | charges | age_group70 or Older | -0.11 | -10.28 |
+| Heart failure | costs | severityModerate | 0.05 | 5.53 |
+| Heart failure | costs | severityMajor | 0.15 | 15.94 |
+| Heart failure | costs | severityExtreme | 0.30 | 35.56 |
+| Heart failure | costs | age_group18 to 29 | -0.13 | -12.06 |
+| Heart failure | costs | age_group30 to 49 | -0.12 | -11.28 |
+| Heart failure | costs | age_group50 to 69 | -0.13 | -11.93 |
+| Heart failure | costs | age_group70 or Older | -0.17 | -15.30 |
+| Kidney/UTI | charges | severityModerate | 0.04 | 3.69 |
+| Kidney/UTI | charges | severityMajor | 0.11 | 11.17 |
+| Kidney/UTI | charges | severityExtreme | 0.29 | 34.05 |
+| Kidney/UTI | charges | age_group18 to 29 | 0.18 | 19.73 |
+| Kidney/UTI | charges | age_group30 to 49 | 0.22 | 25.11 |
+| Kidney/UTI | charges | age_group50 to 69 | 0.24 | 26.73 |
+| Kidney/UTI | charges | age_group70 or Older | 0.21 | 22.89 |
+| Kidney/UTI | costs | severityModerate | 0.03 | 2.99 |
+| Kidney/UTI | costs | severityMajor | 0.09 | 9.40 |
+| Kidney/UTI | costs | severityExtreme | 0.26 | 29.34 |
+| Kidney/UTI | costs | age_group18 to 29 | 0.01 | 0.91 |
+| Kidney/UTI | costs | age_group30 to 49 | 0.04 | 3.72 |
+| Kidney/UTI | costs | age_group50 to 69 | 0.05 | 5.54 |
+| Kidney/UTI | costs | age_group70 or Older | 0.02 | 1.68 |
+| Respiratory infection | charges | severityModerate | 0.06 | 5.68 |
+| Respiratory infection | charges | severityMajor | 0.12 | 12.28 |
+| Respiratory infection | charges | severityExtreme | 0.28 | 32.32 |
+| Respiratory infection | charges | age_group18 to 29 | 0.24 | 26.92 |
+| Respiratory infection | charges | age_group30 to 49 | 0.26 | 29.89 |
+| Respiratory infection | charges | age_group50 to 69 | 0.29 | 34.14 |
+| Respiratory infection | charges | age_group70 or Older | 0.27 | 30.97 |
+| Respiratory infection | costs | severityModerate | 0.04 | 4.44 |
+| Respiratory infection | costs | severityMajor | 0.14 | 15.02 |
+| Respiratory infection | costs | severityExtreme | 0.30 | 35.33 |
+| Respiratory infection | costs | age_group18 to 29 | 0.08 | 8.77 |
+| Respiratory infection | costs | age_group30 to 49 | 0.08 | 8.54 |
+| Respiratory infection | costs | age_group50 to 69 | 0.11 | 11.67 |
+| Respiratory infection | costs | age_group70 or Older | 0.09 | 9.16 |
+| Sepsis | charges | severityModerate | 0.07 | 7.21 |
+| Sepsis | charges | severityMajor | 0.20 | 21.81 |
+| Sepsis | charges | severityExtreme | 0.47 | 59.58 |
+| Sepsis | charges | age_group18 to 29 | 0.18 | 19.75 |
+| Sepsis | charges | age_group30 to 49 | 0.20 | 21.72 |
+| Sepsis | charges | age_group50 to 69 | 0.20 | 22.75 |
+| Sepsis | charges | age_group70 or Older | 0.15 | 15.96 |
+| Sepsis | costs | severityModerate | 0.06 | 6.47 |
+| Sepsis | costs | severityMajor | 0.18 | 20.22 |
+| Sepsis | costs | severityExtreme | 0.46 | 58.42 |
+| Sepsis | costs | age_group18 to 29 | 0.07 | 7.21 |
+| Sepsis | costs | age_group30 to 49 | 0.08 | 7.86 |
+| Sepsis | costs | age_group50 to 69 | 0.08 | 8.72 |
+| Sepsis | costs | age_group70 or Older | 0.03 | 3.14 |
+| Stroke | charges | severityModerate | 0.04 | 4.24 |
+| Stroke | charges | severityMajor | 0.09 | 9.57 |
+| Stroke | charges | severityExtreme | 0.31 | 36.10 |
+| Stroke | charges | age_group18 to 29 | -0.04 | -3.67 |
+| Stroke | charges | age_group30 to 49 | -0.13 | -11.75 |
+| Stroke | charges | age_group50 to 69 | -0.18 | -16.36 |
+| Stroke | charges | age_group70 or Older | -0.23 | -20.89 |
+| Stroke | costs | severityModerate | 0.04 | 4.47 |
+| Stroke | costs | severityMajor | 0.09 | 9.83 |
+| Stroke | costs | severityExtreme | 0.31 | 35.93 |
+| Stroke | costs | age_group18 to 29 | -0.17 | -16.00 |
+| Stroke | costs | age_group30 to 49 | -0.25 | -22.07 |
+| Stroke | costs | age_group50 to 69 | -0.30 | -25.62 |
+| Stroke | costs | age_group70 or Older | -0.35 | -29.25 |
 
-# 6. 20-fold cross-validation: four candidate models
-
-The 20 held-out folds are generated within each condition, using the
-**same fold assignments for all models and both outcomes**. Four
-specifications are compared: patient-only linear log-LOS; patient-only
-with an additional 7-day spline knot; hospital + patient linear log-LOS;
-hospital + patient with a knot. We report out-of-fold root mean squared
-error (RMSE) on the **log-dollar** scale. Every eligible hospital has
-\>=30 records, so under random folds all hospital levels are
-overwhelmingly likely to remain in training data. The code nevertheless
-handles unknown factor levels explicitly.
-
-This is computationally substantial (5 conditions × 2 outcomes × 4
-models × 20 fits = 800 regressions). Run the core analysis first with
-`run_cv = FALSE`, then change it to `TRUE` for the final analysis.
+For length of stay, we calculate the percentage change per additional
+hospital day before and after the 6-day knot.
 
 ``` r
-run_cv = FALSE
+# [not in class] Combine LOS and spline coefficients.
+los_summary = purrr::imap_dfr(
+  model_fits,
+  function(by_outcome, condition_name) {
 
-cv_formulas = function(outcome) {
-  y = paste0("log_", outcome)
-  list(
-    patient_linear = as.formula(paste(y, "~ severity + age_group + log_los")),
-    patient_piecewise = as.formula(paste(y, "~ severity + age_group + log_los + los_after_7")),
-    hospital_linear = as.formula(paste(y, "~ hosp_id + severity + age_group + log_los")),
-    hospital_piecewise = as.formula(paste(y, "~ hosp_id + severity + age_group + log_los + los_after_7"))
-  )
-}
+    purrr::imap_dfr(
+      by_outcome,
+      function(models, outcome) {
 
-cv_one_condition = function(d, condition_name, k = 20) {
-  fold = sample(rep(seq_len(k), length.out = nrow(d)))
-  all_results = list()
-  for (outcome in c("charges", "costs")) {
-    forms = cv_formulas(outcome)
-    for (j in seq_len(k)) {
-      train = d[fold != j, , drop = FALSE]
-      test = d[fold == j, , drop = FALSE]
-      # Keep only test rows whose factor levels appeared in training.
-      keep = as.character(test$hosp_id) %in% as.character(unique(train$hosp_id)) &
-        as.character(test$severity) %in% as.character(unique(train$severity)) &
-        as.character(test$age_group) %in% as.character(unique(train$age_group))
-      test = test[keep, , drop = FALSE]
-      if (nrow(test) == 0) next
-      for (nm in names(forms)) {
-        fit = lm(forms[[nm]], data = train)
-        prediction = predict(fit, newdata = test)
-        truth = test[[paste0("log_", outcome)]]
-        all_results[[length(all_results) + 1]] = tibble(
-          condition = condition_name, outcome = outcome, model = nm,
-          fold = j, squared_error = sum((prediction - truth)^2),
-          n_test = length(truth)
+        b = coef(models$m2)
+
+        tibble(
+          condition = condition_name,
+          outcome = outcome,
+          per_day_through_6_pct =
+            100 * (exp(b["los"]) - 1),
+          per_day_after_6_pct =
+            100 * (exp(b["los"] + b["los_sp"]) - 1)
         )
       }
-    }
+    )
   }
-  bind_rows(all_results)
-}
+)
 
-if (run_cv) {
-  set.seed(8105)
-  cv_details = purrr::imap_dfr(condition_data, cv_one_condition)
-  cv_summary = cv_details |>
-    group_by(condition, outcome, model) |>
-    summarize(rmse_log = sqrt(sum(squared_error) / sum(n_test)),
-              n_test = sum(n_test), .groups = "drop")
-  write_csv(cv_summary, "data/q2_cv_summary.csv")
-  print(knitr::kable(cv_summary, digits = 3))
-} else {
-  cat("CV not run. Set run_cv = TRUE when ready for the final 20-fold analysis.\n")
-}
+los_summary |>
+  knitr::kable(digits = 2)
 ```
 
-    ## CV not run. Set run_cv = TRUE when ready for the final 20-fold analysis.
+| condition             | outcome | per_day_through_6_pct | per_day_after_6_pct |
+|:----------------------|:--------|----------------------:|--------------------:|
+| Heart failure         | charges |                 26.86 |                5.03 |
+| Heart failure         | costs   |                 30.37 |                5.20 |
+| Kidney/UTI            | charges |                 25.17 |                4.23 |
+| Kidney/UTI            | costs   |                 29.14 |                4.43 |
+| Respiratory infection | charges |                 26.82 |                4.30 |
+| Respiratory infection | costs   |                 30.48 |                4.44 |
+| Sepsis                | charges |                 26.88 |                4.59 |
+| Sepsis                | costs   |                 30.87 |                4.75 |
+| Stroke                | charges |                 22.17 |                3.75 |
+| Stroke                | costs   |                 28.11 |                3.99 |
+
+The LOS coefficient represents the association per additional day
+through day 6. After day 6, we use the sum of the LOS and spline
+coefficients.
+
+# 6. Cross-validation
+
+We use 20 repeated Monte Carlo cross-validation splits with 80% of the
+observations for training and 20% for testing.
+
+We compare four models:
+
+- Patient characteristics with linear LOS.
+- Patient characteristics with piecewise LOS.
+- Hospital and patient characteristics with linear LOS.
+- Hospital and patient characteristics with piecewise LOS.
+
+All models use the same train/test splits within each condition. We
+compare their RMSE on the log scale.
+
+``` r
+set.seed(8105)
+
+cv_one_condition = function(d) {
+
+  cv_df = crossv_mc(
+    d,
+    n = 20,
+    test = 0.2
+  ) |>
+    mutate(
+      train = map(train, as_tibble),
+      test = map(test, as_tibble)
+    ) |>
+    mutate(
+      # [not in class] Remove test observations with unseen factor levels.
+      test = map2(
+        train,
+        test,
+        function(train_df, test_df) {
+
+          test_df |>
+            filter(
+              hosp_id %in% train_df$hosp_id,
+              severity %in% train_df$severity,
+              age_group %in% train_df$age_group
+            )
+        }
+      )
+    )
+
+  cv_df |>
+    mutate(
+      charges_patient_linear = map(
+        train,
+        function(df) {
+          lm(
+            log_charges ~ severity + age_group + los,
+            data = df
+          )
+        }
+      ),
+
+      charges_patient_piecewise = map(
+        train,
+        function(df) {
+          lm(
+            log_charges ~ severity + age_group + los + los_sp,
+            data = df
+          )
+        }
+      ),
+
+      charges_hospital_linear = map(
+        train,
+        function(df) {
+          lm(
+            log_charges ~ hosp_id + severity + age_group + los,
+            data = df
+          )
+        }
+      ),
+
+      charges_hospital_piecewise = map(
+        train,
+        function(df) {
+          lm(
+            log_charges ~ hosp_id + severity + age_group + los + los_sp,
+            data = df
+          )
+        }
+      )
+    ) |>
+    mutate(
+      rmse_charges_patient_linear =
+        map2_dbl(charges_patient_linear, test, rmse),
+
+      rmse_charges_patient_piecewise =
+        map2_dbl(charges_patient_piecewise, test, rmse),
+
+      rmse_charges_hospital_linear =
+        map2_dbl(charges_hospital_linear, test, rmse),
+
+      rmse_charges_hospital_piecewise =
+        map2_dbl(charges_hospital_piecewise, test, rmse)
+    ) |>
+    select(
+      train,
+      test,
+      starts_with("rmse_")
+    ) |>
+    mutate(
+      costs_patient_linear = map(
+        train,
+        function(df) {
+          lm(
+            log_costs ~ severity + age_group + los,
+            data = df
+          )
+        }
+      ),
+
+      costs_patient_piecewise = map(
+        train,
+        function(df) {
+          lm(
+            log_costs ~ severity + age_group + los + los_sp,
+            data = df
+          )
+        }
+      ),
+
+      costs_hospital_linear = map(
+        train,
+        function(df) {
+          lm(
+            log_costs ~ hosp_id + severity + age_group + los,
+            data = df
+          )
+        }
+      ),
+
+      costs_hospital_piecewise = map(
+        train,
+        function(df) {
+          lm(
+            log_costs ~ hosp_id + severity + age_group + los + los_sp,
+            data = df
+          )
+        }
+      )
+    ) |>
+    mutate(
+      rmse_costs_patient_linear =
+        map2_dbl(costs_patient_linear, test, rmse),
+
+      rmse_costs_patient_piecewise =
+        map2_dbl(costs_patient_piecewise, test, rmse),
+
+      rmse_costs_hospital_linear =
+        map2_dbl(costs_hospital_linear, test, rmse),
+
+      rmse_costs_hospital_piecewise =
+        map2_dbl(costs_hospital_piecewise, test, rmse)
+    ) |>
+    select(starts_with("rmse_")) |>
+    pivot_longer(
+      everything(),
+      names_to = c("outcome", "model"),
+      names_pattern = "rmse_(charges|costs)_(.*)",
+      values_to = "rmse_log"
+    )
+}
+
+cv_results = base_stays |>
+  nest(data = -condition) |>
+  mutate(
+    results = map(data, cv_one_condition)
+  ) |>
+  select(condition, results) |>
+  unnest(results)
+
+cv_summary = cv_results |>
+  group_by(condition, outcome, model) |>
+  summarize(
+    rmse_log = mean(rmse_log),
+    .groups = "drop"
+  ) |>
+  arrange(condition, outcome, rmse_log)
+
+cv_summary |>
+  knitr::kable(digits = 3)
+```
+
+| condition             | outcome | model              | rmse_log |
+|:----------------------|:--------|:-------------------|---------:|
+| Heart failure         | charges | hospital_piecewise |    0.276 |
+| Heart failure         | charges | hospital_linear    |    0.375 |
+| Heart failure         | charges | patient_piecewise  |    0.631 |
+| Heart failure         | charges | patient_linear     |    0.689 |
+| Heart failure         | costs   | hospital_piecewise |    0.298 |
+| Heart failure         | costs   | hospital_linear    |    0.415 |
+| Heart failure         | costs   | patient_piecewise  |    0.547 |
+| Heart failure         | costs   | patient_linear     |    0.623 |
+| Respiratory infection | charges | hospital_piecewise |    0.303 |
+| Respiratory infection | charges | hospital_linear    |    0.409 |
+| Respiratory infection | charges | patient_piecewise  |    0.635 |
+| Respiratory infection | charges | patient_linear     |    0.693 |
+| Respiratory infection | costs   | hospital_piecewise |    0.324 |
+| Respiratory infection | costs   | hospital_linear    |    0.451 |
+| Respiratory infection | costs   | patient_piecewise  |    0.527 |
+| Respiratory infection | costs   | patient_linear     |    0.616 |
+| Stroke                | charges | hospital_piecewise |    0.327 |
+| Stroke                | charges | hospital_linear    |    0.401 |
+| Stroke                | charges | patient_piecewise  |    0.631 |
+| Stroke                | charges | patient_linear     |    0.676 |
+| Stroke                | costs   | hospital_piecewise |    0.366 |
+| Stroke                | costs   | hospital_linear    |    0.469 |
+| Stroke                | costs   | patient_piecewise  |    0.553 |
+| Stroke                | costs   | patient_linear     |    0.630 |
+| Sepsis                | charges | hospital_piecewise |    0.332 |
+| Sepsis                | charges | hospital_linear    |    0.426 |
+| Sepsis                | charges | patient_piecewise  |    0.634 |
+| Sepsis                | charges | patient_linear     |    0.692 |
+| Sepsis                | costs   | hospital_piecewise |    0.352 |
+| Sepsis                | costs   | hospital_linear    |    0.467 |
+| Sepsis                | costs   | patient_piecewise  |    0.543 |
+| Sepsis                | costs   | patient_linear     |    0.625 |
+| Kidney/UTI            | charges | hospital_piecewise |    0.282 |
+| Kidney/UTI            | charges | hospital_linear    |    0.374 |
+| Kidney/UTI            | charges | patient_piecewise  |    0.605 |
+| Kidney/UTI            | charges | patient_linear     |    0.652 |
+| Kidney/UTI            | costs   | hospital_piecewise |    0.288 |
+| Kidney/UTI            | costs   | hospital_linear    |    0.405 |
+| Kidney/UTI            | costs   | patient_piecewise  |    0.526 |
+| Kidney/UTI            | costs   | patient_linear     |    0.595 |
+
+``` r
+write_csv(
+  cv_summary,
+  "data/q2_cv_summary.csv"
+)
+```
+
+A lower RMSE indicates better prediction of held-out observations. This
+analysis evaluates prediction for hospitals represented in the training
+data rather than completely new hospitals.
+
+``` r
+cv_results |>
+  mutate(
+    model = factor(
+      model,
+      levels = c(
+        "patient_linear",
+        "patient_piecewise",
+        "hospital_linear",
+        "hospital_piecewise"
+      ),
+      labels = c(
+        "Patient linear",
+        "Patient piecewise",
+        "Hospital linear",
+        "Hospital piecewise"
+      )
+    )
+  ) |>
+  ggplot(
+    aes(
+      x = model,
+      y = rmse_log,
+      fill = model
+    )
+  ) +
+  geom_boxplot() +
+  facet_grid(
+    outcome ~ condition,
+    scales = "free_y"
+  ) +
+  labs(
+    title = "Cross-validation RMSE across four models",
+    x = NULL,
+    y = "RMSE (log scale)"
+  ) +
+  theme(
+    axis.text.x = element_text(
+      angle = 45,
+      hjust = 1
+    ),
+    legend.position = "none"
+  )
+```
+
+![](q2_adjusted_files/figure-gfm/cv-plot-1.png)<!-- -->
+
+``` r
+cv_summary |>
+  group_by(condition, outcome) |>
+  slice_min(
+    order_by = rmse_log,
+    n = 1,
+    with_ties = FALSE
+  ) |>
+  ungroup() |>
+  knitr::kable(digits = 3)
+```
+
+| condition             | outcome | model              | rmse_log |
+|:----------------------|:--------|:-------------------|---------:|
+| Heart failure         | charges | hospital_piecewise |    0.276 |
+| Heart failure         | costs   | hospital_piecewise |    0.298 |
+| Respiratory infection | charges | hospital_piecewise |    0.303 |
+| Respiratory infection | costs   | hospital_piecewise |    0.324 |
+| Stroke                | charges | hospital_piecewise |    0.327 |
+| Stroke                | costs   | hospital_piecewise |    0.366 |
+| Sepsis                | charges | hospital_piecewise |    0.332 |
+| Sepsis                | costs   | hospital_piecewise |    0.352 |
+| Kidney/UTI            | charges | hospital_piecewise |    0.282 |
+| Kidney/UTI            | costs   | hospital_piecewise |    0.288 |
 
 # 7. Output and quality checks
 
 ``` r
-stopifnot(!anyDuplicated(hospital_adjusted[c("condition", "hosp_id")]))
-stopifnot(all(is.finite(hospital_adjusted$charges_adjusted)))
-stopifnot(all(is.finite(hospital_adjusted$costs_adjusted)))
-stopifnot(all(hospital_adjusted$charges_adjusted > 0))
-stopifnot(all(hospital_adjusted$costs_adjusted > 0))
-
-cat("Saved: data/hospital_adjusted.csv\n")
+hospital_adjusted |>
+  summarize(
+    rows = n(),
+    missing_charges = sum(is.na(charges_adjusted)),
+    missing_costs = sum(is.na(costs_adjusted)),
+    missing_facility_names = sum(is.na(facility_name)),
+    nonpositive_charges = sum(charges_adjusted <= 0, na.rm = TRUE),
+    nonpositive_costs = sum(costs_adjusted <= 0, na.rm = TRUE),
+    min_charges = min(charges_adjusted, na.rm = TRUE),
+    min_costs = min(costs_adjusted, na.rm = TRUE)
+  ) |>
+  knitr::kable(digits = 2)
 ```
 
-    ## Saved: data/hospital_adjusted.csv
+| rows | missing_charges | missing_costs | missing_facility_names | nonpositive_charges | nonpositive_costs | min_charges | min_costs |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 753 | 0 | 0 | 0 | 0 | 0 | 6427.98 | 3229.88 |
 
 ``` r
-cat("Rows:", nrow(hospital_adjusted), "\n")
+hospital_adjusted |>
+  count(condition, hosp_id) |>
+  filter(n > 1)
 ```
 
-    ## Rows: 753
+    ## # A tibble: 0 × 3
+    ## # ℹ 3 variables: condition <chr>, hosp_id <dbl>, n <int>
 
 ``` r
-print(names(hospital_adjusted))
+dim(hospital_adjusted)
+```
+
+    ## [1] 753  12
+
+``` r
+names(hospital_adjusted)
 ```
 
     ##  [1] "condition"          "hosp_id"            "facility_name"     
@@ -532,15 +1050,78 @@ print(names(hospital_adjusted))
     ##  [7] "median_charges"     "median_costs"       "charges_unadjusted"
     ## [10] "charges_adjusted"   "costs_unadjusted"   "costs_adjusted"
 
-# Discussion / limitations
+``` r
+dim(cv_summary)
+```
 
-The results quantify how hospital-level variation in charges and
-estimated costs changes after statistical adjustment for available
-patient characteristics. They do not establish why hospitals charge
-differently. Important unmeasured factors include clinical complexity
-beyond APR-DRG severity, procedures, teaching status, service intensity,
-payer arrangements, and regional prices. Adjustment for length of stay
-may also remove variation associated with hospital care practices. Our
-log-linear scores describe standardized geometric mean amounts, while Q1
-reports raw medians. Hospital fixed effects provide descriptive adjusted
-comparisons, not a causal ranking of hospitals.
+    ## [1] 40  4
+
+``` r
+cv_results |>
+  group_by(condition, outcome, model) |>
+  summarize(
+    n_splits = n(),
+    missing_rmse = sum(!is.finite(rmse_log)),
+    .groups = "drop"
+  ) |>
+  knitr::kable()
+```
+
+| condition             | outcome | model              | n_splits | missing_rmse |
+|:----------------------|:--------|:-------------------|---------:|-------------:|
+| Heart failure         | charges | hospital_linear    |       20 |            0 |
+| Heart failure         | charges | hospital_piecewise |       20 |            0 |
+| Heart failure         | charges | patient_linear     |       20 |            0 |
+| Heart failure         | charges | patient_piecewise  |       20 |            0 |
+| Heart failure         | costs   | hospital_linear    |       20 |            0 |
+| Heart failure         | costs   | hospital_piecewise |       20 |            0 |
+| Heart failure         | costs   | patient_linear     |       20 |            0 |
+| Heart failure         | costs   | patient_piecewise  |       20 |            0 |
+| Respiratory infection | charges | hospital_linear    |       20 |            0 |
+| Respiratory infection | charges | hospital_piecewise |       20 |            0 |
+| Respiratory infection | charges | patient_linear     |       20 |            0 |
+| Respiratory infection | charges | patient_piecewise  |       20 |            0 |
+| Respiratory infection | costs   | hospital_linear    |       20 |            0 |
+| Respiratory infection | costs   | hospital_piecewise |       20 |            0 |
+| Respiratory infection | costs   | patient_linear     |       20 |            0 |
+| Respiratory infection | costs   | patient_piecewise  |       20 |            0 |
+| Stroke                | charges | hospital_linear    |       20 |            0 |
+| Stroke                | charges | hospital_piecewise |       20 |            0 |
+| Stroke                | charges | patient_linear     |       20 |            0 |
+| Stroke                | charges | patient_piecewise  |       20 |            0 |
+| Stroke                | costs   | hospital_linear    |       20 |            0 |
+| Stroke                | costs   | hospital_piecewise |       20 |            0 |
+| Stroke                | costs   | patient_linear     |       20 |            0 |
+| Stroke                | costs   | patient_piecewise  |       20 |            0 |
+| Sepsis                | charges | hospital_linear    |       20 |            0 |
+| Sepsis                | charges | hospital_piecewise |       20 |            0 |
+| Sepsis                | charges | patient_linear     |       20 |            0 |
+| Sepsis                | charges | patient_piecewise  |       20 |            0 |
+| Sepsis                | costs   | hospital_linear    |       20 |            0 |
+| Sepsis                | costs   | hospital_piecewise |       20 |            0 |
+| Sepsis                | costs   | patient_linear     |       20 |            0 |
+| Sepsis                | costs   | patient_piecewise  |       20 |            0 |
+| Kidney/UTI            | charges | hospital_linear    |       20 |            0 |
+| Kidney/UTI            | charges | hospital_piecewise |       20 |            0 |
+| Kidney/UTI            | charges | patient_linear     |       20 |            0 |
+| Kidney/UTI            | charges | patient_piecewise  |       20 |            0 |
+| Kidney/UTI            | costs   | hospital_linear    |       20 |            0 |
+| Kidney/UTI            | costs   | hospital_piecewise |       20 |            0 |
+| Kidney/UTI            | costs   | patient_linear     |       20 |            0 |
+| Kidney/UTI            | costs   | patient_piecewise  |       20 |            0 |
+
+# Discussion and limitations
+
+We compare hospital charges and costs before and after adjusting for
+patient severity, age group, and length of stay. We also examine whether
+hospital identity improves model fit and prediction.
+
+There are several limitations to this analysis. Other factors, such as
+treatment procedures, hospital resources, and regional prices, may
+contribute to hospital differences. Length of stay may reflect both
+patient characteristics and hospital practices.
+
+Our results describe associations rather than causal effects. The
+adjusted hospital scores are based on geometric means, while Q1 uses
+hospital medians. Hospital charges also do not represent the actual
+amounts paid by patients.

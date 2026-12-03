@@ -1,20 +1,26 @@
 ---
 title: "Q2: Hospital Differences After Patient Case-Mix Adjustment"
 author: "Yulin Zhu"
-date: "2026-11-21"
 output: github_document
 ---
 
 # Research question
 
-How much of the between-hospital variation in billed charges and estimated costs remains after accounting for patient severity, age group, and length of stay? We analyze the five preselected APR-DRGs separately. This is an observational comparison, not a causal estimate of hospital effects. Charges are not patient payments; costs are state estimates.
+How much of the variation in hospital charges and costs remains after adjusting for patient severity, age group, and length of stay? We examine this question separately for five conditions.
 
 # 1. Setup and shared eligibility rules
 
 ```{r setup, message=FALSE, warning=FALSE}
 library(tidyverse)
+library(modelr)
 
-knitr::opts_chunk$set(fig.width = 9, fig.height = 5, message = FALSE, warning = FALSE)
+knitr::opts_chunk$set(
+  fig.width = 9,
+  fig.height = 5,
+  message = FALSE,
+  warning = FALSE
+)
+
 theme_set(theme_minimal())
 set.seed(8105)
 
@@ -23,177 +29,360 @@ dir.create("data", showWarnings = FALSE)
 sparcs_clean = read_csv(
   "data/sparcs_clean.csv",
   col_types = cols(
-    severity = col_factor(levels = c("Minor", "Moderate", "Major", "Extreme")),
-    ownership = col_factor(levels = c("Nonprofit", "Public")),
-    condition = col_factor(levels = c("Heart failure", "Respiratory infection", "Stroke", "Sepsis", "Kidney/UTI")),
-    age_group = col_factor(levels = c("0 to 17", "18 to 29", "30 to 49", "50 to 69", "70 or Older"))
+    severity = col_factor(
+      levels = c("Minor", "Moderate", "Major", "Extreme")
+    ),
+    ownership = col_factor(
+      levels = c("Nonprofit", "Public")
+    ),
+    condition = col_factor(
+      levels = c(
+        "Heart failure",
+        "Respiratory infection",
+        "Stroke",
+        "Sepsis",
+        "Kidney/UTI"
+      )
+    ),
+    age_group = col_factor(
+      levels = c(
+        "0 to 17",
+        "18 to 29",
+        "30 to 49",
+        "50 to 69",
+        "70 or Older"
+      )
+    )
   )
 )
 
-# Shared team rules: cost >= 500, >= 30 eligible stays per hospital-condition;
-# retain stays with charges below costs. Complete cases for both monetary outcomes
-# and model covariates ensure identical samples for charge and cost comparisons.
 base_stays = sparcs_clean |>
   filter(!is.na(costs), costs >= 500) |>
   add_count(condition, hosp_id, name = "hospital_volume") |>
   filter(hospital_volume >= 30) |>
-  filter(!is.na(hosp_id), !is.na(charges), charges > 0,
-         !is.na(severity), !is.na(age_group), !is.na(los), los >= 0) |>
+  filter(
+    !is.na(condition),
+    !is.na(hosp_id),
+    !is.na(charges),
+    charges > 0,
+    !is.na(severity),
+    !is.na(age_group),
+    !is.na(los),
+    los >= 0
+  ) |>
   mutate(
     hosp_id = factor(hosp_id),
-    log_los = log1p(los),
-    # Knot at 7 days; used only in sensitivity / CV models.
-    los_after_7 = pmax(log_los - log1p(7), 0),
-    region = if_else(hospital_service_area == "New York City", "NYC", "Rest of state"),
+    los_sp = (los > 6) * (los - 6),
+    region = if_else(
+      hospital_service_area == "New York City",
+      "NYC",
+      "Rest of state"
+    ),
     log_charges = log(charges),
     log_costs = log(costs)
   )
 
 base_stays |>
   group_by(condition) |>
-  summarize(stays = n(), hospitals = n_distinct(hosp_id), .groups = "drop") |>
+  summarize(
+    stays = n(),
+    hospitals = n_distinct(hosp_id),
+    .groups = "drop"
+  ) |>
   knitr::kable()
 ```
 
-The `hospital_volume >= 30` rule is applied **before** complete-case exclusions, to remain consistent with Q1. We explicitly report the final model sample sizes; exclusion of missing model covariates may reduce them slightly. Costs under $500 are removed, and stays with charges lower than costs remain included.
+We follow the same eligibility rules as Q1. We exclude stays with costs below $500 and hospital-condition groups with fewer than 30 eligible stays. We also remove observations with missing model variables.
 
-# 2. Three nested regression models per condition
+# 2. Regression models
 
-For each condition, we fit the following models separately for **log(charges)** and **log(costs)**:
+For each condition, we fit three models for log charges and log costs:
 
-- **M0 (hospital only):** outcome ~ hospital, describing unadjusted hospital differences on the log scale.
-- **M1 (patient characteristics only):** outcome ~ severity + age group + log(1 + length of stay).
-- **M2 (combined):** outcome ~ hospital + severity + age group + log(1 + length of stay).
+- M0: hospital only.
+- M1: patient severity, age group, and length of stay.
+- M2: hospital and patient characteristics.
 
-The hospital coefficients in M2 describe adjusted *associations* relative to the model reference hospital. Length of stay is partly determined by care and therefore should not be interpreted as a pure pre-admission case-mix characteristic. A secondary model without LOS is included later as a sensitivity check.
+We use a piecewise linear term for length of stay with a knot at 6 days, consistent with the other parts of our project.
 
 ```{r fit-models}
 fit_one = function(d, outcome) {
-  y = paste0("log_", outcome)
-  f0 = as.formula(paste(y, "~ hosp_id"))
-  f1 = as.formula(paste(y, "~ severity + age_group + log_los"))
-  f2 = as.formula(paste(y, "~ hosp_id + severity + age_group + log_los"))
 
-  m0 = lm(f0, data = d)
-  m1 = lm(f1, data = d)
-  m2 = lm(f2, data = d)
+  if (outcome == "charges") {
+
+    m0 = lm(
+      log_charges ~ hosp_id,
+      data = d
+    )
+
+    m1 = lm(
+      log_charges ~ severity + age_group + los + los_sp,
+      data = d
+    )
+
+    m2 = lm(
+      log_charges ~ hosp_id + severity + age_group + los + los_sp,
+      data = d
+    )
+
+  } else {
+
+    m0 = lm(
+      log_costs ~ hosp_id,
+      data = d
+    )
+
+    m1 = lm(
+      log_costs ~ severity + age_group + los + los_sp,
+      data = d
+    )
+
+    m2 = lm(
+      log_costs ~ hosp_id + severity + age_group + los + los_sp,
+      data = d
+    )
+  }
+
   list(m0 = m0, m1 = m1, m2 = m2)
 }
 
-condition_data = split(base_stays, as.character(base_stays$condition), drop = TRUE) |>
-  lapply(droplevels)
-model_fits = list()
-for (condition_name in names(condition_data)) {
-  model_fits[[condition_name]] = list(
-    charges = fit_one(condition_data[[condition_name]], "charges"),
-    costs = fit_one(condition_data[[condition_name]], "costs")
-  )
-}
+# [not in class] Split data and remove unused factor levels.
+condition_data = split(
+  base_stays,
+  as.character(base_stays$condition),
+  drop = TRUE
+) |>
+  map(droplevels)
 
-model_summary = purrr::imap_dfr(model_fits, function(by_outcome, condition_name) {
-  purrr::imap_dfr(by_outcome, function(models, outcome) {
-    purrr::imap_dfr(models, function(fit, name) {
-      tibble(condition = condition_name, outcome = outcome, model = name,
-             n_stays = nobs(fit), r_squared = summary(fit)$r.squared,
-             adjusted_r_squared = summary(fit)$adj.r.squared,
-             residual_sd = sigma(fit))
-    })
-  })
-})
+# [not in class] Use imap to retain condition names.
+model_fits = purrr::imap(
+  condition_data,
+  function(d, condition_name) {
+
+    list(
+      charges = fit_one(d, "charges"),
+      costs = fit_one(d, "costs")
+    )
+  }
+)
+
+# [not in class] Use imap_dfr to combine named model results.
+model_summary = purrr::imap_dfr(
+  model_fits,
+  function(by_outcome, condition_name) {
+
+    purrr::imap_dfr(
+      by_outcome,
+      function(models, outcome) {
+
+        purrr::imap_dfr(
+          models,
+          function(fit, name) {
+
+            tibble(
+              condition = condition_name,
+              outcome = outcome,
+              model = name,
+              n_stays = nobs(fit),
+              r_squared = summary(fit)$r.squared,
+              adjusted_r_squared = summary(fit)$adj.r.squared,
+              residual_sd = summary(fit)$sigma
+            )
+          }
+        )
+      }
+    )
+  }
+)
+
 model_summary |>
   arrange(condition, outcome, model) |>
   knitr::kable(digits = 3)
 ```
 
-# 3. Nested-model ANOVA: contribution of hospital identity
+# 3. Nested-model ANOVA
 
-M1 is nested within M2. The partial F-test compares those two models on the same observations. A small p-value indicates that adding hospital fixed effects improves in-sample fit, conditional on the included patient characteristics. This is **not** proof of causal differences between hospitals.
+We compare M1 and M2 using an F-test to examine whether adding hospital identity improves model fit after adjusting for patient characteristics.
 
 ```{r anova}
-anova_results = purrr::imap_dfr(model_fits, function(by_outcome, condition_name) {
-  purrr::imap_dfr(by_outcome, function(models, outcome) {
-    test = anova(models$m1, models$m2)
-    tibble(condition = condition_name, outcome = outcome,
-           df_added = test$Df[2], f_statistic = test$F[2],
-           p_value = test$`Pr(>F)`[2],
-           r2_patient_only = summary(models$m1)$r.squared,
-           r2_with_hospital = summary(models$m2)$r.squared,
-           delta_r2 = summary(models$m2)$r.squared - summary(models$m1)$r.squared)
-  })
-})
-anova_results |> knitr::kable(digits = 4)
+# [not in class] Use imap_dfr to combine ANOVA results.
+anova_results = purrr::imap_dfr(
+  model_fits,
+  function(by_outcome, condition_name) {
+
+    purrr::imap_dfr(
+      by_outcome,
+      function(models, outcome) {
+
+        test = anova(models$m1, models$m2)
+
+        tibble(
+          condition = condition_name,
+          outcome = outcome,
+          df_added = test$Df[2],
+          f_statistic = test$F[2],
+          p_value = test$`Pr(>F)`[2],
+          r2_patient_only = summary(models$m1)$r.squared,
+          r2_with_hospital = summary(models$m2)$r.squared,
+          delta_r2 =
+            summary(models$m2)$r.squared -
+            summary(models$m1)$r.squared
+        )
+      }
+    )
+  }
+)
+
+anova_results |>
+  mutate(
+    p_value = format.pval(p_value, digits = 3, eps = 0.001)
+  ) |>
+  knitr::kable(digits = 4)
 ```
+
+A larger R-squared and a small p-value suggest that hospital identity provides additional information beyond the included patient characteristics.
 
 # 4. Adjusted hospital scores and before/after gaps
 
-To make scores comparable, we use a **common case-mix reference** within each condition: the average predicted log outcome across all eligible stays, with hospital identity set to the same hospital. In this additive model, that score equals a hospital fixed effect plus the **mean patient-only linear predictor**, so it can be calculated without constructing a very large patient-by-hospital grid. After exponentiating, the score is a **case-mix-standardized geometric mean** in dollars, not a median or an expected arithmetic mean.
+We calculate adjusted hospital scores using the same patient mix for every hospital. We then compare the P90/P10 ratios before and after adjustment.
 
-For a fair before/after comparison, we calculate unadjusted hospital **geometric means** from M0 (not Q1's raw medians), then compare P90/P10 ratios of the same type of hospital score with and without adjustment. Each hospital contributes once. A negative reduction indicates that adjusted gaps grew.
+A smaller P90/P10 ratio indicates less variation between hospitals.
 
 ```{r scores}
+# [not in class] Model-based standardization to a common patient mix.
 score_hospitals = function(d, fits, outcome, condition_name) {
-  hospitals = tibble(hosp_id = levels(d$hosp_id))
-  # Standardize everyone to one common reference patient distribution.
-  # M2 is additive on log scale, so average across actual patients is efficient.
-  reference = d[1, , drop = FALSE]
-  reference$severity = factor(levels(d$severity)[1], levels = levels(d$severity))
-  reference$age_group = factor(levels(d$age_group)[1], levels = levels(d$age_group))
-  reference$log_los = 0
-  reference$hosp_id = factor(levels(d$hosp_id)[1], levels = levels(d$hosp_id))
 
-  # Average patient contribution via predictions with reference hospital held fixed.
-  d_reference_hosp = d
-  d_reference_hosp$hosp_id = factor(levels(d$hosp_id)[1], levels = levels(d$hosp_id))
-  patient_reference_average = mean(predict(fits$m2, newdata = d_reference_hosp))
-  baseline_at_reference = as.numeric(predict(fits$m2, newdata = reference))
-  hospital_effect_offset = patient_reference_average - baseline_at_reference
+  hospitals = tibble(
+    hosp_id = levels(d$hosp_id)
+  )
 
-  # Every hospital has a separate predicted log outcome from M0 and M2.
-  hospital_reference = reference[rep(1, nrow(hospitals)), , drop = FALSE]
-  hospital_reference$hosp_id = factor(hospitals$hosp_id, levels = levels(d$hosp_id))
+  first_hospital = levels(d$hosp_id)[1]
+
+  common_patients = d
+
+  common_patients$hosp_id = factor(
+    first_hospital,
+    levels = levels(d$hosp_id)
+  )
+
+  common_average = mean(
+    predict(fits$m2, newdata = common_patients)
+  )
+
+  one_patient = common_patients[1, , drop = FALSE]
+
+  offset = common_average -
+    as.numeric(
+      predict(fits$m2, newdata = one_patient)
+    )
+
+  hospital_reference = one_patient[
+    rep(1, nrow(hospitals)), ,
+    drop = FALSE
+  ]
+
+  hospital_reference$hosp_id = factor(
+    hospitals$hosp_id,
+    levels = levels(d$hosp_id)
+  )
 
   hospitals |>
     mutate(
-      unadjusted = exp(as.numeric(predict(fits$m0, newdata = hospital_reference))),
-      adjusted = exp(as.numeric(predict(fits$m2, newdata = hospital_reference)) + hospital_effect_offset),
+      unadjusted = exp(
+        as.numeric(
+          predict(fits$m0, newdata = hospital_reference)
+        )
+      ),
+      adjusted = exp(
+        as.numeric(
+          predict(fits$m2, newdata = hospital_reference)
+        ) + offset
+      ),
       outcome = outcome,
       condition = condition_name
     )
 }
 
-hospital_scores_long = purrr::imap_dfr(model_fits, function(by_outcome, condition_name) {
-  d = condition_data[[condition_name]]
-  purrr::imap_dfr(by_outcome, function(models, outcome) {
-    score_hospitals(d, models, outcome, condition_name)
-  })
-})
+# [not in class] Combine standardized scores across conditions.
+hospital_scores_long = purrr::imap_dfr(
+  model_fits,
+  function(by_outcome, condition_name) {
+
+    d = condition_data[[condition_name]]
+
+    purrr::imap_dfr(
+      by_outcome,
+      function(models, outcome) {
+
+        score_hospitals(
+          d,
+          models,
+          outcome,
+          condition_name
+        )
+      }
+    )
+  }
+)
 
 hospital_scores = hospital_scores_long |>
-  pivot_wider(names_from = outcome, values_from = c(unadjusted, adjusted),
-              names_glue = "{outcome}_{.value}") |>
-  mutate(hosp_id = as.numeric(as.character(hosp_id)))
+  pivot_wider(
+    names_from = outcome,
+    values_from = c(unadjusted, adjusted),
+    names_glue = "{outcome}_{.value}"
+  ) |>
+  mutate(
+    hosp_id = as.numeric(as.character(hosp_id))
+  )
 
-# Q1 export supplies names, raw medians, volumes and context; it also retains
-# low-volume combinations, so join only eligible hospital-condition pairs.
-q1_hospitals = read_csv("data/hospital_medians.csv", show_col_types = FALSE) |>
+q1_hospitals = read_csv(
+  "data/hospital_medians.csv",
+  show_col_types = FALSE
+) |>
   filter(enough_cases) |>
   distinct(condition, hosp_id, .keep_all = TRUE) |>
-  select(condition, hosp_id, facility_name, n, ownership, region,
-         median_charges, median_costs)
+  select(
+    condition,
+    hosp_id,
+    facility_name,
+    n,
+    ownership,
+    region,
+    median_charges,
+    median_costs
+  )
 
 hospital_adjusted = hospital_scores |>
-  left_join(q1_hospitals, by = c("condition", "hosp_id")) |>
-  select(condition, hosp_id, facility_name, n, ownership, region,
-         median_charges, median_costs,
-         charges_unadjusted, charges_adjusted,
-         costs_unadjusted, costs_adjusted) |>
+  left_join(
+    q1_hospitals,
+    by = c("condition", "hosp_id")
+  ) |>
+  select(
+    condition,
+    hosp_id,
+    facility_name,
+    n,
+    ownership,
+    region,
+    median_charges,
+    median_costs,
+    charges_unadjusted,
+    charges_adjusted,
+    costs_unadjusted,
+    costs_adjusted
+  ) |>
   arrange(condition, hosp_id)
 
-write_csv(hospital_adjusted, "data/hospital_adjusted.csv")
+write_csv(
+  hospital_adjusted,
+  "data/hospital_adjusted.csv"
+)
 
-# Positive = hospital gap narrowed after adjustment.
 ratio90_10 = function(x) {
-  as.numeric(quantile(x, 0.9, na.rm = TRUE) / quantile(x, 0.1, na.rm = TRUE))
+
+  as.numeric(
+    quantile(x, 0.9, na.rm = TRUE) /
+    quantile(x, 0.1, na.rm = TRUE)
+  )
 }
 
 gap_summary = hospital_scores_long |>
@@ -202,120 +391,427 @@ gap_summary = hospital_scores_long |>
     n_hospitals = n(),
     p90_p10_before = ratio90_10(unadjusted),
     p90_p10_after = ratio90_10(adjusted),
-    percent_gap_reduction = 100 * (p90_p10_before - p90_p10_after) / p90_p10_before,
+    percent_gap_reduction =
+      100 * (p90_p10_before - p90_p10_after) /
+      p90_p10_before,
     .groups = "drop"
   )
 
-gap_summary |> knitr::kable(digits = 2)
+gap_summary |>
+  knitr::kable(digits = 2)
 ```
 
-**Important:** The adjusted scores above use geometric means from log-linear regression. They must not be labeled adjusted medians or directly compared numerically with Q1's median-based P90/P10 as though they were the same estimand.
+Both the unadjusted and adjusted hospital scores are based on geometric means. These scores differ from the raw hospital medians reported in Q1.
 
 ```{r gap-plot}
 gap_summary |>
-  select(condition, outcome, Before = p90_p10_before, After = p90_p10_after) |>
-  pivot_longer(c(Before, After), names_to = "adjustment", values_to = "ratio") |>
-  ggplot(aes(condition, ratio, fill = adjustment)) +
+  select(
+    condition,
+    outcome,
+    Before = p90_p10_before,
+    After = p90_p10_after
+  ) |>
+  pivot_longer(
+    c(Before, After),
+    names_to = "adjustment",
+    values_to = "ratio"
+  ) |>
+  mutate(
+    adjustment = factor(
+      adjustment,
+      levels = c("Before", "After")
+    )
+  ) |>
+  ggplot(
+    aes(
+      x = condition,
+      y = ratio,
+      fill = adjustment
+    )
+  ) +
   geom_col(position = "dodge") +
   facet_wrap(~ outcome) +
-  labs(title = "Between-hospital P90/P10: before and after case-mix adjustment",
-       subtitle = "Geometric mean-based hospital scores; positive narrowing is not guaranteed",
-       x = NULL, y = "P90/P10") +
-  theme(axis.text.x = element_text(angle = 30, hjust = 1))
+  labs(
+    title = "Hospital differences before and after adjustment",
+    subtitle = "P90/P10 ratios based on geometric mean hospital scores",
+    x = NULL,
+    y = "P90/P10",
+    fill = "Adjustment"
+  ) +
+  theme(
+    axis.text.x = element_text(
+      angle = 30,
+      hjust = 1
+    )
+  )
 ```
 
 # 5. Patient predictors
 
-The regression coefficients are on a log scale. For categorical levels, `100 * (exp(beta) - 1)` is the conditional percent difference relative to the baseline. For `log_los`, an increment of one unit in log(1 + LOS) has the analogous interpretation; do **not** interpret this as one extra hospital day.
+We examine how patient severity, age group, and length of stay are associated with charges and costs.
+
+Since the outcomes are log-transformed, we convert the regression coefficients into percentage differences.
 
 ```{r patient-coefficients}
-patient_coefficients = purrr::imap_dfr(model_fits, function(by_outcome, condition_name) {
-  purrr::imap_dfr(by_outcome, function(models, outcome) {
-    tibble(term = names(coef(models$m2)), estimate = unname(coef(models$m2))) |>
-      filter(str_detect(term, "^(severity|age_group|log_los)")) |>
-      mutate(condition = condition_name, outcome = outcome,
-             percent_difference = 100 * (exp(estimate) - 1))
-  })
-})
-patient_coefficients |> knitr::kable(digits = 2)
+# [not in class] Combine coefficients from named model lists.
+patient_coefficients = purrr::imap_dfr(
+  model_fits,
+  function(by_outcome, condition_name) {
+
+    purrr::imap_dfr(
+      by_outcome,
+      function(models, outcome) {
+
+        broom::tidy(models$m2) |>
+          filter(
+            str_detect(term, "^(severity|age_group)")
+          ) |>
+          mutate(
+            condition = condition_name,
+            outcome = outcome,
+            percent_difference =
+              100 * (exp(estimate) - 1)
+          ) |>
+          select(
+            condition,
+            outcome,
+            term,
+            estimate,
+            percent_difference
+          )
+      }
+    )
+  }
+)
+
+patient_coefficients |>
+  knitr::kable(digits = 2)
 ```
 
-# 6. 20-fold cross-validation: four candidate models
+For length of stay, we calculate the percentage change per additional hospital day before and after the 6-day knot.
 
-The 20 held-out folds are generated within each condition, using the **same fold assignments for all models and both outcomes**. Four specifications are compared: patient-only linear log-LOS; patient-only with an additional 7-day spline knot; hospital + patient linear log-LOS; hospital + patient with a knot. We report out-of-fold root mean squared error (RMSE) on the **log-dollar** scale. Every eligible hospital has >=30 records, so under random folds all hospital levels are overwhelmingly likely to remain in training data. The code nevertheless handles unknown factor levels explicitly.
+```{r los-coefficients}
+# [not in class] Combine LOS and spline coefficients.
+los_summary = purrr::imap_dfr(
+  model_fits,
+  function(by_outcome, condition_name) {
 
-This is computationally substantial (5 conditions × 2 outcomes × 4 models × 20 fits = 800 regressions). Run the core analysis first with `run_cv = FALSE`, then change it to `TRUE` for the final analysis.
+    purrr::imap_dfr(
+      by_outcome,
+      function(models, outcome) {
 
-```{r cross-validation}
-run_cv = FALSE
+        b = coef(models$m2)
 
-cv_formulas = function(outcome) {
-  y = paste0("log_", outcome)
-  list(
-    patient_linear = as.formula(paste(y, "~ severity + age_group + log_los")),
-    patient_piecewise = as.formula(paste(y, "~ severity + age_group + log_los + los_after_7")),
-    hospital_linear = as.formula(paste(y, "~ hosp_id + severity + age_group + log_los")),
-    hospital_piecewise = as.formula(paste(y, "~ hosp_id + severity + age_group + log_los + los_after_7"))
-  )
-}
-
-cv_one_condition = function(d, condition_name, k = 20) {
-  fold = sample(rep(seq_len(k), length.out = nrow(d)))
-  all_results = list()
-  for (outcome in c("charges", "costs")) {
-    forms = cv_formulas(outcome)
-    for (j in seq_len(k)) {
-      train = d[fold != j, , drop = FALSE]
-      test = d[fold == j, , drop = FALSE]
-      # Keep only test rows whose factor levels appeared in training.
-      keep = as.character(test$hosp_id) %in% as.character(unique(train$hosp_id)) &
-        as.character(test$severity) %in% as.character(unique(train$severity)) &
-        as.character(test$age_group) %in% as.character(unique(train$age_group))
-      test = test[keep, , drop = FALSE]
-      if (nrow(test) == 0) next
-      for (nm in names(forms)) {
-        fit = lm(forms[[nm]], data = train)
-        prediction = predict(fit, newdata = test)
-        truth = test[[paste0("log_", outcome)]]
-        all_results[[length(all_results) + 1]] = tibble(
-          condition = condition_name, outcome = outcome, model = nm,
-          fold = j, squared_error = sum((prediction - truth)^2),
-          n_test = length(truth)
+        tibble(
+          condition = condition_name,
+          outcome = outcome,
+          per_day_through_6_pct =
+            100 * (exp(b["los"]) - 1),
+          per_day_after_6_pct =
+            100 * (exp(b["los"] + b["los_sp"]) - 1)
         )
       }
-    }
+    )
   }
-  bind_rows(all_results)
+)
+
+los_summary |>
+  knitr::kable(digits = 2)
+```
+
+The LOS coefficient represents the association per additional day through day 6. After day 6, we use the sum of the LOS and spline coefficients.
+
+# 6. Cross-validation
+
+We use 20 repeated Monte Carlo cross-validation splits with 80% of the observations for training and 20% for testing.
+
+We compare four models:
+
+- Patient characteristics with linear LOS.
+- Patient characteristics with piecewise LOS.
+- Hospital and patient characteristics with linear LOS.
+- Hospital and patient characteristics with piecewise LOS.
+
+All models use the same train/test splits within each condition. We compare their RMSE on the log scale.
+
+```{r cross-validation}
+set.seed(8105)
+
+cv_one_condition = function(d) {
+
+  cv_df = crossv_mc(
+    d,
+    n = 20,
+    test = 0.2
+  ) |>
+    mutate(
+      train = map(train, as_tibble),
+      test = map(test, as_tibble)
+    ) |>
+    mutate(
+      # [not in class] Remove test observations with unseen factor levels.
+      test = map2(
+        train,
+        test,
+        function(train_df, test_df) {
+
+          test_df |>
+            filter(
+              hosp_id %in% train_df$hosp_id,
+              severity %in% train_df$severity,
+              age_group %in% train_df$age_group
+            )
+        }
+      )
+    )
+
+  cv_df |>
+    mutate(
+      charges_patient_linear = map(
+        train,
+        function(df) {
+          lm(
+            log_charges ~ severity + age_group + los,
+            data = df
+          )
+        }
+      ),
+
+      charges_patient_piecewise = map(
+        train,
+        function(df) {
+          lm(
+            log_charges ~ severity + age_group + los + los_sp,
+            data = df
+          )
+        }
+      ),
+
+      charges_hospital_linear = map(
+        train,
+        function(df) {
+          lm(
+            log_charges ~ hosp_id + severity + age_group + los,
+            data = df
+          )
+        }
+      ),
+
+      charges_hospital_piecewise = map(
+        train,
+        function(df) {
+          lm(
+            log_charges ~ hosp_id + severity + age_group + los + los_sp,
+            data = df
+          )
+        }
+      )
+    ) |>
+    mutate(
+      rmse_charges_patient_linear =
+        map2_dbl(charges_patient_linear, test, rmse),
+
+      rmse_charges_patient_piecewise =
+        map2_dbl(charges_patient_piecewise, test, rmse),
+
+      rmse_charges_hospital_linear =
+        map2_dbl(charges_hospital_linear, test, rmse),
+
+      rmse_charges_hospital_piecewise =
+        map2_dbl(charges_hospital_piecewise, test, rmse)
+    ) |>
+    select(
+      train,
+      test,
+      starts_with("rmse_")
+    ) |>
+    mutate(
+      costs_patient_linear = map(
+        train,
+        function(df) {
+          lm(
+            log_costs ~ severity + age_group + los,
+            data = df
+          )
+        }
+      ),
+
+      costs_patient_piecewise = map(
+        train,
+        function(df) {
+          lm(
+            log_costs ~ severity + age_group + los + los_sp,
+            data = df
+          )
+        }
+      ),
+
+      costs_hospital_linear = map(
+        train,
+        function(df) {
+          lm(
+            log_costs ~ hosp_id + severity + age_group + los,
+            data = df
+          )
+        }
+      ),
+
+      costs_hospital_piecewise = map(
+        train,
+        function(df) {
+          lm(
+            log_costs ~ hosp_id + severity + age_group + los + los_sp,
+            data = df
+          )
+        }
+      )
+    ) |>
+    mutate(
+      rmse_costs_patient_linear =
+        map2_dbl(costs_patient_linear, test, rmse),
+
+      rmse_costs_patient_piecewise =
+        map2_dbl(costs_patient_piecewise, test, rmse),
+
+      rmse_costs_hospital_linear =
+        map2_dbl(costs_hospital_linear, test, rmse),
+
+      rmse_costs_hospital_piecewise =
+        map2_dbl(costs_hospital_piecewise, test, rmse)
+    ) |>
+    select(starts_with("rmse_")) |>
+    pivot_longer(
+      everything(),
+      names_to = c("outcome", "model"),
+      names_pattern = "rmse_(charges|costs)_(.*)",
+      values_to = "rmse_log"
+    )
 }
 
-if (run_cv) {
-  set.seed(8105)
-  cv_details = purrr::imap_dfr(condition_data, cv_one_condition)
-  cv_summary = cv_details |>
-    group_by(condition, outcome, model) |>
-    summarize(rmse_log = sqrt(sum(squared_error) / sum(n_test)),
-              n_test = sum(n_test), .groups = "drop")
-  write_csv(cv_summary, "data/q2_cv_summary.csv")
-  print(knitr::kable(cv_summary, digits = 3))
-} else {
-  cat("CV not run. Set run_cv = TRUE when ready for the final 20-fold analysis.\n")
-}
+cv_results = base_stays |>
+  nest(data = -condition) |>
+  mutate(
+    results = map(data, cv_one_condition)
+  ) |>
+  select(condition, results) |>
+  unnest(results)
+
+cv_summary = cv_results |>
+  group_by(condition, outcome, model) |>
+  summarize(
+    rmse_log = mean(rmse_log),
+    .groups = "drop"
+  ) |>
+  arrange(condition, outcome, rmse_log)
+
+cv_summary |>
+  knitr::kable(digits = 3)
+
+write_csv(
+  cv_summary,
+  "data/q2_cv_summary.csv"
+)
+```
+
+A lower RMSE indicates better prediction of held-out observations. This analysis evaluates prediction for hospitals represented in the training data rather than completely new hospitals.
+
+```{r cv-plot, fig.width=12, fig.height=7}
+cv_results |>
+  mutate(
+    model = factor(
+      model,
+      levels = c(
+        "patient_linear",
+        "patient_piecewise",
+        "hospital_linear",
+        "hospital_piecewise"
+      ),
+      labels = c(
+        "Patient linear",
+        "Patient piecewise",
+        "Hospital linear",
+        "Hospital piecewise"
+      )
+    )
+  ) |>
+  ggplot(
+    aes(
+      x = model,
+      y = rmse_log,
+      fill = model
+    )
+  ) +
+  geom_boxplot() +
+  facet_grid(
+    outcome ~ condition,
+    scales = "free_y"
+  ) +
+  labs(
+    title = "Cross-validation RMSE across four models",
+    x = NULL,
+    y = "RMSE (log scale)"
+  ) +
+  theme(
+    axis.text.x = element_text(
+      angle = 45,
+      hjust = 1
+    ),
+    legend.position = "none"
+  )
+```
+
+```{r cv-best-model}
+cv_summary |>
+  group_by(condition, outcome) |>
+  slice_min(
+    order_by = rmse_log,
+    n = 1,
+    with_ties = FALSE
+  ) |>
+  ungroup() |>
+  knitr::kable(digits = 3)
 ```
 
 # 7. Output and quality checks
 
 ```{r qc}
-stopifnot(!anyDuplicated(hospital_adjusted[c("condition", "hosp_id")]))
-stopifnot(all(is.finite(hospital_adjusted$charges_adjusted)))
-stopifnot(all(is.finite(hospital_adjusted$costs_adjusted)))
-stopifnot(all(hospital_adjusted$charges_adjusted > 0))
-stopifnot(all(hospital_adjusted$costs_adjusted > 0))
+hospital_adjusted |>
+  summarize(
+    rows = n(),
+    missing_charges = sum(is.na(charges_adjusted)),
+    missing_costs = sum(is.na(costs_adjusted)),
+    missing_facility_names = sum(is.na(facility_name)),
+    nonpositive_charges = sum(charges_adjusted <= 0, na.rm = TRUE),
+    nonpositive_costs = sum(costs_adjusted <= 0, na.rm = TRUE),
+    min_charges = min(charges_adjusted, na.rm = TRUE),
+    min_costs = min(costs_adjusted, na.rm = TRUE)
+  ) |>
+  knitr::kable(digits = 2)
 
-cat("Saved: data/hospital_adjusted.csv\n")
-cat("Rows:", nrow(hospital_adjusted), "\n")
-print(names(hospital_adjusted))
+hospital_adjusted |>
+  count(condition, hosp_id) |>
+  filter(n > 1)
+
+dim(hospital_adjusted)
+
+names(hospital_adjusted)
+
+dim(cv_summary)
+
+cv_results |>
+  group_by(condition, outcome, model) |>
+  summarize(
+    n_splits = n(),
+    missing_rmse = sum(!is.finite(rmse_log)),
+    .groups = "drop"
+  ) |>
+  knitr::kable()
 ```
 
-# Discussion / limitations
+# Discussion and limitations
 
-The results quantify how hospital-level variation in charges and estimated costs changes after statistical adjustment for available patient characteristics. They do not establish why hospitals charge differently. Important unmeasured factors include clinical complexity beyond APR-DRG severity, procedures, teaching status, service intensity, payer arrangements, and regional prices. Adjustment for length of stay may also remove variation associated with hospital care practices. Our log-linear scores describe standardized geometric mean amounts, while Q1 reports raw medians. Hospital fixed effects provide descriptive adjusted comparisons, not a causal ranking of hospitals.
+We compare hospital charges and costs before and after adjusting for patient severity, age group, and length of stay. We also examine whether hospital identity improves model fit and prediction.
+
+There are several limitations to this analysis. Other factors, such as treatment procedures, hospital resources, and regional prices, may contribute to hospital differences. Length of stay may reflect both patient characteristics and hospital practices.
+
+Our results describe associations rather than causal effects. The adjusted hospital scores are based on geometric means, while Q1 uses hospital medians. Hospital charges also do not represent the actual amounts paid by patients.

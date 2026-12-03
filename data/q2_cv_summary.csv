@@ -1,0 +1,41 @@
+condition,outcome,model,rmse_log
+Heart failure,charges,hospital_piecewise,0.2756197132712877
+Heart failure,charges,hospital_linear,0.3746871314257072
+Heart failure,charges,patient_piecewise,0.631205761818215
+Heart failure,charges,patient_linear,0.6893413479379321
+Heart failure,costs,hospital_piecewise,0.29758814299354075
+Heart failure,costs,hospital_linear,0.41467119663441576
+Heart failure,costs,patient_piecewise,0.5467771150481088
+Heart failure,costs,patient_linear,0.6225230137907922
+Respiratory infection,charges,hospital_piecewise,0.30286834458760115
+Respiratory infection,charges,hospital_linear,0.40914013451810494
+Respiratory infection,charges,patient_piecewise,0.6351835464440321
+Respiratory infection,charges,patient_linear,0.6930528639801191
+Respiratory infection,costs,hospital_piecewise,0.323810650403533
+Respiratory infection,costs,hospital_linear,0.4507560159705938
+Respiratory infection,costs,patient_piecewise,0.5271636216210606
+Respiratory infection,costs,patient_linear,0.6160363403707686
+Stroke,charges,hospital_piecewise,0.3274113033262413
+Stroke,charges,hospital_linear,0.4008823224917336
+Stroke,charges,patient_piecewise,0.6311228692183996
+Stroke,charges,patient_linear,0.6757024412171141
+Stroke,costs,hospital_piecewise,0.3655532936787022
+Stroke,costs,hospital_linear,0.4691191907235569
+Stroke,costs,patient_piecewise,0.5525612620100695
+Stroke,costs,patient_linear,0.6296678832270503
+Sepsis,charges,hospital_piecewise,0.3323827232872451
+Sepsis,charges,hospital_linear,0.4262885032703414
+Sepsis,charges,patient_piecewise,0.6335940839719326
+Sepsis,charges,patient_linear,0.6922359646245297
+Sepsis,costs,hospital_piecewise,0.35199407746723665
+Sepsis,costs,hospital_linear,0.4672010451328021
+Sepsis,costs,patient_piecewise,0.543296911815929
+Sepsis,costs,patient_linear,0.6245652664416922
+Kidney/UTI,charges,hospital_piecewise,0.2817143779884545
+Kidney/UTI,charges,hospital_linear,0.3739499083333246
+Kidney/UTI,charges,patient_piecewise,0.6050922851155721
+Kidney/UTI,charges,patient_linear,0.6518153954873366
+Kidney/UTI,costs,hospital_piecewise,0.28816342866801115
+Kidney/UTI,costs,hospital_linear,0.40501245088254634
+Kidney/UTI,costs,patient_piecewise,0.5257400015542736
+Kidney/UTI,costs,patient_linear,0.5948532365019684
