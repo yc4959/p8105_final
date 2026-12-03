@@ -1,61 +1,213 @@
 ---
-title: "Hospital charge estimator"
-author: "Jiaxuan Su"
+title: "Hospital Charge Estimator"
 output: html_document
 ---
 
-```{r estimator-setup, include=FALSE}
+```{r setup, message = FALSE}
 library(tidyverse)
+library(modelr)
+library(plotly)
 
-knitr::opts_chunk$set(echo = FALSE, message = FALSE)
-
-sparcs_clean = read_csv(
-  "data/sparcs_clean.csv",
-  col_types = cols(
-    condition = col_factor(levels = c(
-      "Heart failure", "Respiratory infection", "Stroke", "Sepsis", "Kidney/UTI"
-    )),
-    severity = col_factor(levels = c(
-      "Minor", "Moderate", "Major", "Extreme"
-    )),
-    age_group = col_factor(levels = c(
-      "0 to 17", "18 to 29", "30 to 49", "50 to 69", "70 or Older"
-    )),
-    payer = col_factor(levels = c("Medicare", "Medicaid", "Private", "Other")),
-    ownership = col_factor(levels = c("Nonprofit", "Public"))
-  )
+knitr::opts_chunk$set(
+  fig.width = 6,
+  fig.asp = .6,
+  out.width = "90%"
 )
 
-eligible_keys = read_csv(
-  "data/hospital_medians.csv",
-  show_col_types = FALSE
-) |>
-  filter(enough_cases) |>
-  select(condition, hosp_id)
+theme_set(theme_minimal() + theme(legend.position = "bottom"))
 
-stays = sparcs_clean |>
-  filter(costs >= 500) |>
-  semi_join(eligible_keys, by = c("condition", "hosp_id"))
+set.seed(8105)
 ```
 
-## Typical patient profiles
+## How it works
 
-For each condition, we used the most common age group and severity combination. We used the median length of stay among all eligible stays for that condition.
+For each condition, we fit the full model from Q2 (hospital + severity + age group + length of stay) and predict charges at every hospital for a **typical patient** at each severity level: the most common age group and the median length of stay for that condition and severity.
 
-```{r estimator-profiles}
-days = stays |>
-  group_by(condition) |>
-  summarize(days = median(los), .groups = "drop")
+**Important:** these are hospital list prices (charges) from 2023, not what a patient or insurer actually pays. They are meant to show how much prices differ between hospitals, not to plan medical care.
 
-profiles = stays |>
-  count(condition, age_group, severity, sort = TRUE) |>
-  group_by(condition) |>
-  slice_head(n = 1) |>
+```{r load, message = FALSE}
+sparcs_clean =
+  read_csv(
+    "./data/sparcs_clean.csv",
+    col_types = cols(
+      condition = col_factor(levels = c("Heart failure", "Respiratory infection", "Stroke", "Sepsis", "Kidney/UTI")),
+      severity  = col_factor(levels = c("Minor", "Moderate", "Major", "Extreme")),
+      age_group = col_factor(levels = c("0 to 17", "18 to 29", "30 to 49", "50 to 69", "70 or Older")),
+      payer     = col_factor(levels = c("Medicare", "Medicaid", "Private", "Other")),
+      ownership = col_factor(levels = c("Nonprofit", "Public"))
+    )
+  )
+
+# same rules and variables as Q2
+sparcs_est =
+  sparcs_clean |>
+  filter(costs >= 500) |>
+  group_by(condition, hosp_id) |>
+  filter(n() >= 30) |>
   ungroup() |>
-  select(-n) |>
-  left_join(days, by = "condition") |>
-  arrange(condition)
+  mutate(
+    log_charges = log(charges),
+    los_sp = (los > 6) * (los - 6),
+    region = if_else(hospital_service_area == "New York City", "NYC", "Rest of state")
+  )
 
-profiles |>
-  knitr::kable(col.names = c("Condition", "Age group", "Severity", "Days"))
+hosp_names =
+  sparcs_est |>
+  distinct(hosp_id, facility_name, region)
+```
+
+## Typical patient for each condition and severity
+
+```{r typical}
+# most common age group
+typical_age =
+  sparcs_est |>
+  count(condition, severity, age_group) |>
+  group_by(condition, severity) |>
+  filter(n == max(n)) |>
+  ungroup() |>
+  select(-n)
+
+# median length of stay
+typical_los =
+  sparcs_est |>
+  group_by(condition, severity) |>
+  summarize(los = median(los), .groups = "drop")
+
+typical =
+  left_join(typical_age, typical_los, by = c("condition", "severity")) |>
+  mutate(los_sp = (los > 6) * (los - 6))
+
+# should be 20 rows (5 conditions x 4 severity levels)
+typical |> knitr::kable()
+```
+
+## Predictions
+
+```{r predict, cache = TRUE}
+# [not in class] cache = TRUE: only reruns when this chunk changes
+
+# fit the full model for one condition and predict for every hospital
+# (we predict right away instead of storing the model, same reason as Q2: memory)
+predict_condition = function(df, typical_df) {
+  fit = lm(log_charges ~ factor(hosp_id) + severity + age_group + los + los_sp, data = df)
+
+  # [not in class] expand_grid with a data frame: every hospital x every typical patient
+  expand_grid(hosp_id = unique(df$hosp_id), typical_df) |>
+    add_predictions(fit) |>
+    mutate(pred_charges = exp(pred))
+}
+
+estimator_grid =
+  left_join(
+    sparcs_est |>
+      select(condition, hosp_id, log_charges, severity, age_group, los, los_sp) |>
+      nest(data = -condition),
+    typical |> nest(typical_df = -condition),
+    by = "condition"
+  ) |>
+  mutate(pred = map2(data, typical_df, predict_condition)) |>
+  select(condition, pred) |>
+  unnest(pred) |>
+  left_join(hosp_names, by = "hosp_id") |>
+  # rank hospitals from cheapest to most expensive (same order at every severity)
+  group_by(condition, severity) |>
+  mutate(hosp_rank = min_rank(pred_charges)) |>
+  ungroup()
+
+# one row per hospital x condition x severity
+nrow(estimator_grid)
+```
+
+Predictions are on the log scale, so `exp(pred)` is close to the median charge for that kind of patient, not the mean.
+
+## Estimator {.tabset}
+
+Drag the slider to change severity. Hover over a dot to see the hospital. The y axis is on a log scale.
+
+```{r plot-function}
+est_plot = function(cond) {
+  estimator_grid |>
+    filter(condition == cond) |>
+    mutate(
+      text_label = str_c(
+        facility_name,
+        "\nRegion: ", region,
+        # [not in class] scales::dollar formats numbers as money
+        "\nEstimated charges: ", scales::dollar(pred_charges, accuracy = 1),
+        "\nTypical patient: ", age_group, ", ", los, " days"
+      )
+    ) |>
+    plot_ly(
+      x = ~hosp_rank, y = ~pred_charges,
+      color = ~region, colors = "viridis",
+      text = ~text_label, hoverinfo = "text",
+      # [not in class] frame + ids make a slider over severity
+      frame = ~severity, ids = ~hosp_id,
+      type = "scatter", mode = "markers"
+    ) |>
+    layout(
+      xaxis = list(title = "Hospitals, cheapest to most expensive"),
+      yaxis = list(title = "Estimated charges ($)", type = "log")
+    ) |>
+    # [not in class] animation_slider labels the slider
+    animation_slider(currentvalue = list(prefix = "Severity: "))
+}
+```
+
+### Heart failure
+
+```{r est-hf}
+est_plot("Heart failure")
+```
+
+### Respiratory infection
+
+```{r est-resp}
+est_plot("Respiratory infection")
+```
+
+### Stroke
+
+```{r est-stroke}
+est_plot("Stroke")
+```
+
+### Sepsis
+
+```{r est-sepsis}
+est_plot("Sepsis")
+```
+
+### Kidney/UTI
+
+```{r est-kidney}
+est_plot("Kidney/UTI")
+```
+
+## Same patient, different hospital
+
+For a typical patient with **Major** severity, how much more would a hospital at the 90th percentile charge than one at the 10th?
+
+```{r summary-table}
+estimator_grid |>
+  filter(severity == "Major") |>
+  group_by(condition) |>
+  summarize(
+    age_group = first(age_group),
+    los = first(los),
+    p10 = quantile(pred_charges, .1),
+    median = median(pred_charges),
+    p90 = quantile(pred_charges, .9)
+  ) |>
+  mutate(p90_p10 = p90 / p10) |>
+  knitr::kable(digits = 1)
+```
+
+## Save the grid
+
+```{r save}
+estimator_grid |>
+  select(condition, severity, hosp_id, facility_name, region, age_group, los, pred_charges) |>
+  write_csv("./data/estimator_grid.csv")
 ```
