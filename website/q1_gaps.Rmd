@@ -1,0 +1,172 @@
+---
+pagetitle: "Q1 · How far apart are hospitals?"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: hide
+---
+
+```{r setup, include = FALSE}
+library(tidyverse)
+
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, fig.retina = 2, dpi = 150, fig.width = 8, fig.height = 5)
+
+source("R/site_helpers.R")
+
+# Q1 output (q1_gaps.Rmd in the main repository)
+hospital_medians = read_hospital_medians()
+
+eligible =
+  hospital_medians |>
+  filter(n_stays >= min_cases)
+
+gap_table =
+  eligible |>
+  group_by(condition) |>
+  summarize(
+    hospitals = n(),
+    charges_p90_p10 = quantile(median_charges, 0.9) / quantile(median_charges, 0.1),
+    costs_p90_p10 = quantile(median_costs, 0.9) / quantile(median_costs, 0.1),
+    spearman = cor(median_charges, median_costs, method = "spearman")
+  )
+
+widest = gap_table |> slice_max(charges_p90_p10, n = 1)
+fmt = function(x, d = 1) sprintf(str_c("%.", d, "f"), x)
+```
+
+<div class="page-head">
+<span class="eyebrow">Question 1</span>
+<div class="page-title" role="heading" aria-level="1">How far apart are hospitals?</div>
+<p class="lede">For each of the five conditions, we compare the median charge and the median estimated cost at every hospital with at least 30 stays.</p>
+</div>
+
+::: {.takeaway}
+[Key finding]{.k}
+For the same condition, a hospital at the 90th percentile charges `r fmt(min(gap_table$charges_p90_p10))` to `r fmt(max(gap_table$charges_p90_p10))` times as much as one at the 10th percentile. Estimated costs differ less, `r fmt(min(gap_table$costs_p90_p10))` to `r fmt(max(gap_table$costs_p90_p10))` times.
+:::
+
+## Approach
+
+Within each condition we took every hospital's median charge and median estimated cost per stay, after dropping stays with estimated costs under $500. Hospitals with at least 30 stays for a condition are ranked; each median has a 95% bootstrap interval. We summarise the gap with the ratio of the 90th to the 10th percentile of hospital medians, which is not driven by a few very small or very unusual hospitals. These comparisons do not yet account for differences in patients; that is [Question 2](q2_adjusted.html).
+
+## The size of the gap
+
+```{r gap_table}
+gap_table |>
+  transmute(
+    Condition = condition,
+    Hospitals = hospitals,
+    `Charges: P90 / P10` = charges_p90_p10,
+    `Costs: P90 / P10` = costs_p90_p10
+  ) |>
+  knitr::kable(digits = 1)
+```
+
+[Table 1. Spread of hospital medians by condition, hospitals with 30 or more stays. SPARCS 2023.]{.fig-note}
+
+The widest gaps are for sepsis and heart failure (both about `r fmt(widest$charges_p90_p10)` times). Charges vary more than estimated costs in every condition, so part of the difference between hospitals is pricing rather than resources used.
+
+## Hospital rankings
+
+```{r ranking, fig.height = 6}
+eligible |>
+  filter(condition == "Heart failure") |>
+  mutate(
+    facility_name = fct_reorder(facility_name, median_charges),
+    ratio = median_charges / median(median_charges)
+  ) |>
+  ggplot(aes(x = median_charges, y = facility_name)) +
+  geom_linerange(aes(xmin = charges_low, xmax = charges_high), color = site_rule) +
+  geom_point(aes(color = log2(ratio)), size = 1.4) +
+  geom_vline(xintercept = median(eligible$median_charges[eligible$condition == "Heart failure"]), color = site_blue, linetype = "dotted") +
+  scale_x_log10(labels = scales::label_dollar()) +
+  scale_color_gradient2(low = site_low, mid = site_mid, high = site_high, guide = "none") +
+  labs(
+    x = "Median charge per stay (log scale)",
+    y = "Hospitals, lowest to highest",
+    caption = "Bars are 95% bootstrap intervals. Dotted line: the typical hospital."
+  ) +
+  theme_site() +
+  theme(axis.text.y = element_blank(), panel.grid.major.y = element_blank())
+```
+
+[Figure 1. Median charge by hospital, heart failure. The other conditions are in the [dashboard](dashboard.html#rankings).]{.fig-note}
+
+Most intervals are narrow compared with the distance between hospitals, so the ranking is not an artefact of chance. The widest intervals belong to the smallest hospitals.
+
+## Real outliers or small numbers?
+
+```{r funnel, fig.height = 5.5}
+hospital_medians |>
+  filter(condition == "Heart failure") |>
+  mutate(funnel = factor(funnel, levels = c("Above", "Within", "Below"))) |>
+  ggplot(aes(x = n_stays)) +
+  geom_line(aes(y = funnel_upper), color = site_muted, linetype = "dotted") +
+  geom_line(aes(y = funnel_lower), color = site_muted, linetype = "dotted") +
+  geom_point(aes(y = median_charges, color = funnel), alpha = 0.85) +
+  scale_x_log10() +
+  scale_y_log10(labels = scales::label_dollar()) +
+  scale_color_manual(values = c("Above" = site_high, "Within" = "#AEB8C2", "Below" = site_teal)) +
+  labs(x = "Number of stays (log scale)", y = "Median charge (log scale)", color = "Compared with the expected range") +
+  theme_site()
+```
+
+[Figure 2. Funnel plot, heart failure: every hospital, including those with fewer than 30 stays. Dotted lines are simulated limits for a hospital of that size.]{.fig-note}
+
+```{r funnel_counts}
+hospital_medians |>
+  count(Condition = condition, funnel) |>
+  pivot_wider(names_from = funnel, values_from = n, values_fill = 0) |>
+  select(Condition, Above, Within, Below) |>
+  knitr::kable()
+```
+
+[Table 2. Hospitals above, within and below the expected range, by condition (all volumes).]{.fig-note}
+
+Many hospitals with several hundred stays sit outside the expected range, so the differences are too large to be explained by small numbers alone. The range is centred on the median of all stays, which is higher than the typical hospital, so more hospitals fall below it than above.
+
+## Charges against costs
+
+```{r scatter, fig.height = 6}
+eligible |>
+  ggplot(aes(x = median_costs, y = median_charges)) +
+  geom_point(color = site_blue, alpha = 0.6, size = 1.2) +
+  geom_text(
+    data = gap_table,
+    aes(x = Inf, y = -Inf, label = str_c("Spearman ", fmt(spearman, 2))),
+    hjust = 1.1, vjust = -0.6, size = 3.2, color = site_muted
+  ) +
+  scale_x_log10(labels = scales::label_dollar()) +
+  scale_y_log10(labels = scales::label_dollar()) +
+  facet_wrap(~ condition, nrow = 2) +
+  labs(x = "Median estimated cost (log scale)", y = "Median charge (log scale)") +
+  theme_site()
+```
+
+[Figure 3. Hospital median charges against median estimated costs, one point per hospital.]{.fig-note}
+
+```{r markup, fig.height = 4.2}
+eligible |>
+  filter(!is.na(ownership)) |>
+  ggplot(aes(x = markup, y = fct_rev(condition), color = ownership)) +
+  geom_boxplot(outlier.size = 0.8, position = position_dodge(width = 0.7), width = 0.6) +
+  facet_wrap(~ region) +
+  scale_color_manual(values = c("Nonprofit" = site_blue, "Public" = site_teal)) +
+  labs(x = "Median charge ÷ median estimated cost", y = NULL, color = NULL) +
+  theme_site()
+```
+
+[Figure 4. Charge-to-cost ratio by hospital, by region and ownership.]{.fig-note}
+
+Charges and costs move together (Spearman correlation `r fmt(min(gap_table$spearman), 2)` to `r fmt(max(gap_table$spearman), 2)`), but far from perfectly: at the median hospital, charges are about `r fmt(median(eligible$markup))` times the estimated cost, and the ratio ranges from `r fmt(min(eligible$markup), 2)` to `r fmt(max(eligible$markup), 2)`.
+
+## What to keep in mind
+
+- Charges are the amounts billed, not what patients or insurers paid.
+- Costs are estimates produced by the state from each hospital's cost-to-charge ratio, so they are partly built from charges.
+- Hospitals with fewer than 30 stays for a condition are left out of rankings but appear in the funnel plot.
+- "The typical hospital" means the median of the hospital medians for a condition, not the median of all stays.
+- Nothing here is adjusted for patients yet.
+
+Next: [what changes once we account for patients →](q2_adjusted.html)

@@ -1,0 +1,119 @@
+---
+pagetitle: "Q2 · After accounting for patients"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: hide
+---
+
+```{r setup, include = FALSE}
+library(tidyverse)
+
+knitr::opts_chunk$set(message = FALSE, warning = FALSE, fig.retina = 2, dpi = 150, fig.width = 8, fig.height = 4.2)
+
+source("R/site_helpers.R")
+
+# Q2 output (q2_adjusted.Rmd in the main repository)
+hospital_adjusted = read_hospital_adjusted()
+
+p90_p10 = function(v) quantile(v, 0.9) / quantile(v, 0.1)
+
+gap_summary =
+  hospital_adjusted |>
+  group_by(condition) |>
+  summarize(
+    hospitals = n(),
+    before = p90_p10(charges_unadjusted),
+    after = p90_p10(charges_adjusted)
+  ) |>
+  mutate(reduction = 100 * (before - after) / before)
+
+fmt = function(x, d = 1) sprintf(str_c("%.", d, "f"), x)
+```
+
+<div class="page-head">
+<span class="eyebrow">Question 2</span>
+<div class="page-title" role="heading" aria-level="1">What changes once we account for patients?</div>
+<p class="lede">Hospitals treat different patients. We compare hospitals again after adjusting for severity of illness, age group and length of stay, on the same stays and the same scale.</p>
+</div>
+
+::: {.takeaway}
+[Key finding]{.k}
+Accounting for patients narrows the charge gap between the 90th and 10th percentile hospital by only `r fmt(min(gap_summary$reduction), 0)`% to `r fmt(max(gap_summary$reduction), 0)`%. After adjustment the gap is still `r fmt(min(gap_summary$after))` to `r fmt(max(gap_summary$after))` times.
+:::
+
+## Approach
+
+For each condition we fit three linear models on the log scale, using the same stays (hospitals with at least 30 stays, estimated costs of at least $500):
+
+```{r model_formulas, eval = FALSE}
+lm(log(charges) ~ hospital, data = condition_data)                                    # M0: hospital only
+lm(log(charges) ~ severity + age_group + log(1 + los), data = condition_data)         # M1: patients only
+lm(log(charges) ~ hospital + severity + age_group + log(1 + los), data = condition_data) # M2: both
+```
+
+Each hospital gets two scores: from M0 (before adjustment) and from M2 with every hospital given the same mix of patients (after adjustment). Both are geometric means in dollars, so the before and after gaps are measured the same way. The same models were fitted to estimated costs.
+
+## Before and after
+
+```{r before_after}
+gap_summary |>
+  pivot_longer(c(before, after), names_to = "adjustment", values_to = "ratio") |>
+  mutate(adjustment = factor(adjustment, levels = c("before", "after"), labels = c("Before adjustment", "After adjustment"))) |>
+  ggplot(aes(x = ratio, y = fct_rev(condition), fill = adjustment)) +
+  geom_col(position = position_dodge(width = 0.7), width = 0.65) +
+  scale_fill_manual(values = c("Before adjustment" = site_mid, "After adjustment" = site_high)) +
+  scale_x_continuous(labels = \(x) str_c(x, "×")) +
+  labs(x = "Charges: 90th ÷ 10th percentile hospital", y = NULL, fill = NULL) +
+  theme_site()
+```
+
+[Figure 1. Spread of hospital charges before and after accounting for severity, age group and length of stay. SPARCS 2023.]{.fig-note}
+
+```{r gap_table}
+gap_summary |>
+  transmute(
+    Condition = condition,
+    Hospitals = hospitals,
+    Before = before,
+    After = after,
+    `Narrower by (%)` = reduction
+  ) |>
+  knitr::kable(digits = 1)
+```
+
+[Table 1. Charges: 90th ÷ 10th percentile hospital, before and after adjustment.]{.fig-note}
+
+Most of the gap between hospitals is still there once patients are held equal. The largest narrowing is for `r str_to_lower(gap_summary$condition[which.max(gap_summary$reduction)])`, the smallest for `r str_to_lower(gap_summary$condition[which.min(gap_summary$reduction)])`.
+
+## What the patient variables do
+
+```{r coefficients_placeholder}
+placeholder_fig("Figure 2. Coefficients for severity, age group\nand length of stay, by condition")
+```
+
+Placeholder text.
+
+## Does knowing the hospital improve prediction?
+
+```{r cv_placeholder}
+placeholder_fig("Figure 3. Cross-validated RMSE\nmodels with and without hospital; linear vs. piecewise length of stay")
+```
+
+Placeholder text: cross-validation setup and what the comparison shows.
+
+## Public and nonprofit hospitals
+
+```{r ownership_placeholder}
+placeholder_fig("Figure 4. Adjusted differences by ownership\nwithin each region")
+```
+
+Placeholder text. This question was added during the project; the report explains why.
+
+## What to keep in mind
+
+- Length of stay may itself reflect hospital practice, so results describe differences among stays of similar length.
+- The data are observational. We describe differences; we do not claim causes.
+
+Next: [is an expensive hospital expensive for everything? →](q3_consistency.html)

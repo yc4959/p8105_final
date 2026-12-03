@@ -1,0 +1,82 @@
+/* Dashboard skin: same fonts and colours as the rest of the site (see styles.css). */
+@font-face { font-family: "Fraunces"; src: url("fonts/fraunces-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "Inter"; src: url("fonts/inter-latin-wght-normal.woff2") format("woff2"); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/ibm-plex-mono-latin-400-normal.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+
+:root {
+  --paper: #F5F8FB; --paper-2: #E8EEF3; --ink: #0B1F3A; --muted: #51607A; --rule: #CBD6DF;
+  --blue: #0A5BC4; --blue-deep: #062A5E; --blue-tint: #DCE9F8; --teal: #0E8F8A;
+  --font-display: "Fraunces", Georgia, serif;
+  --font-body: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", Menlo, monospace;
+}
+
+body { background: var(--paper-2); color: var(--ink); font-family: var(--font-body); font-size: 15px; }
+
+.navbar-inverse, .navbar { background: var(--blue-deep); border: 0; }
+.navbar-inverse .navbar-brand { font-family: var(--font-display); font-size: 19px; font-weight: 500; color: #FFFFFF; }
+.navbar-inverse .navbar-nav > li > a { font-family: var(--font-mono); font-size: 12px; letter-spacing: 0.07em; text-transform: uppercase; color: #B8C4E6; }
+.navbar-inverse .navbar-nav > li > a:hover, .navbar-inverse .navbar-nav > li > a:focus { color: #FFFFFF; background: transparent; }
+.navbar-inverse .navbar-nav > .active > a, .navbar-inverse .navbar-nav > .active > a:hover, .navbar-inverse .navbar-nav > .active > a:focus { background: transparent; color: #FFFFFF; box-shadow: inset 0 -2px 0 #8FDAD4; }
+
+.chart-wrapper, .nav-tabs-custom, .value-box { background: var(--paper); border: 1px solid var(--rule); border-radius: 3px; box-shadow: none; }
+.chart-title { font-family: var(--font-mono); font-size: 11.5px; font-weight: 500; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); background: transparent; border-bottom: 1px dashed var(--rule); padding: 10px 14px; }
+.chart-stage { background: var(--paper); }
+.chart-notes { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+
+.value-box { color: var(--ink) !important; background: var(--paper) !important; }
+.value-box .value { font-family: var(--font-mono); font-weight: 500; font-size: 38px; letter-spacing: -0.03em; color: var(--blue); }
+.value-box .caption { font-size: 13.5px; color: var(--muted); }
+.value-box .icon { display: none; }
+
+.nav-tabs-custom > .nav-tabs { border-bottom: 1px dashed var(--rule); }
+.nav-tabs-custom > .nav-tabs > li > a { font-family: var(--font-mono); font-size: 11.5px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.nav-tabs-custom > .nav-tabs > li.active { border-top-color: var(--blue); }
+.nav-tabs-custom > .nav-tabs > li.active > a { color: var(--ink); background: var(--paper); }
+.nav-tabs-custom > .tab-content { background: var(--paper); }
+
+.how-to h4 { font-family: var(--font-display); font-size: 21px; font-weight: 500; margin-top: 4px; }
+.how-to p, .how-to li { font-size: 14.5px; line-height: 1.55; color: var(--ink); }
+.how-to .small-note { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); border-top: 1px dashed var(--rule); padding-top: 10px; margin-top: 14px; }
+.demo-badge { display: inline-block; font-family: var(--font-mono); font-size: 10px; letter-spacing: 0.12em; text-transform: uppercase; color: #0B6B67; background: #E3F3F1; border: 1px solid var(--teal); border-radius: 2px; padding: 1px 6px; }
+a { color: var(--blue); }
+
+/* mute the OpenStreetMap tiles so the hospital colours stand out */
+.leaflet-tile-pane { filter: grayscale(1) contrast(0.85) brightness(1.08); }
+
+/* -- phones (flexdashboard's own phone layout, below 768px) --
+   Every block of a page is stacked in one column and the tabs unfold into five
+   charts, which left the short "How to read this" note far below them. Show the
+   note first; value boxes stay at the very top. Wider screens are not touched:
+   the .mobile-layout class is only set below 768px. */
+.mobile-layout .section.level3.value-box { order: -2; }
+.mobile-layout .section.level3.how-to { order: -1; }
+
+/* -- one row at every width --
+   The dashboard's name, five pages and two links need about 960px, but Bootstrap
+   only switches to the menu button below 768px, so in between the bar broke into
+   two rows. Use the menu button below 992px. */
+@media (min-width: 768px) and (max-width: 991px) {
+  .navbar-header { float: none; }
+  .navbar-toggle { display: block; }
+  .container-fluid > .navbar-header, .container-fluid > .navbar-collapse { margin-left: -15px; margin-right: -15px; }
+  .navbar > .container-fluid .navbar-brand { margin-left: 0; }
+  .navbar-fixed-top .navbar-collapse { padding-left: 15px; padding-right: 15px; max-height: calc(100vh - 50px); }
+  .navbar-collapse { border-top: 1px solid rgba(255, 255, 255, 0.14); box-shadow: none; }
+  .navbar-collapse.collapse { display: none !important; }
+  .navbar-collapse.collapse.in { display: block !important; overflow-y: auto !important; }
+  .navbar-nav, .navbar-nav.navbar-left, .navbar-nav.navbar-right { float: none !important; margin: 7.5px -15px; }
+  .navbar-nav > li { float: none; }
+  .navbar-nav > li > a { padding-top: 10px; padding-bottom: 10px; }
+}
+/* in the opened menu, mark the current page with a bar at the left instead of an underline */
+@media (max-width: 991px) {
+  .navbar-inverse .navbar-nav > .active > a,
+  .navbar-inverse .navbar-nav > .active > a:hover,
+  .navbar-inverse .navbar-nav > .active > a:focus { box-shadow: inset 3px 0 0 #8FDAD4; }
+  .navbar-inverse .navbar-toggle { border-color: rgba(255, 255, 255, 0.35); }
+  .navbar-inverse .navbar-toggle:hover, .navbar-inverse .navbar-toggle:focus { background: rgba(255, 255, 255, 0.12); }
+}
+/* a page opened from a link such as dashboard.html#map starts below the navbar, not under it */
+.dashboard-page-wrapper { scroll-margin-top: 58px; }

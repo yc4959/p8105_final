@@ -46,9 +46,8 @@ p8105_final/
 ├── estimator.Rmd           # Charge estimator
 ├── map.Rmd                 # Hospital map
 ├── report.Rmd              # Full report
-├── _site.yml               # Website configuration
-├── index.Rmd               # Homepage
-├── results/                # One page per condition
+├── website/                # Website source files (see website/README.md)
+├── docs/                   # Built website, published with GitHub Pages
 └── data/
     ├── sparcs_clean.csv           # Cleaned stays (made by data_pipeline.Rmd)
     ├── hospital_medians.csv       # Q1 output
@@ -80,11 +79,13 @@ Details are in `analysis_rules.md`.
 q1_gaps.Rmd -> q2_adjusted.Rmd -> estimator.Rmd -> q3_consistency.Rmd -> map.Rmd
 ```
 
-4. Build the website:
+4. Build the website: open `website/` as the working directory and run
 
 ```r
-rmarkdown::render_site()
+source("build.R")
 ```
+
+The site is written to `docs/`.
 
 ## Notes
 
