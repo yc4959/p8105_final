@@ -390,3 +390,129 @@ q2_ownership |>
 
 In the EDA, public hospitals looked more expensive in both regions, so we checked this again after adjustment. Public hospitals still have higher adjusted costs in both regions. But charges go in different directions: in NYC, public hospitals charge less than nonprofits, and outside NYC they charge more. There are only `r sum(q2_ownership$hospitals[q2_ownership$ownership == "Public"])` public hospitals, so we don't want to read too much into this.
 
+## Q3: Is a hospital expensive for everything?
+
+```{r q3-numbers}
+q3_pairs =
+  read_csv("./data/q3_pairs.csv") |>
+  mutate(
+    measure = fct_relevel(measure, "Charges", "Costs", "Markup"),
+    model = recode(model, "Raw median" = "Raw medians", "M2" = "Adjusted (Q2)"),
+    model = fct_relevel(model, "Raw medians")
+  )
+
+hospital_consistency = read_csv("./data/hospital_consistency.csv")
+
+# lowest and highest correlation for one measure and method
+q3_range = function(m, method) {
+  rho =
+    q3_pairs |>
+    filter(measure == m, model == method) |>
+    pull(rho)
+
+  str_c(round(min(rho), 2), " to ", round(max(rho), 2))
+}
+
+# hospitals with at least 30 stays in all five conditions
+all_five =
+  hospital_consistency |>
+  filter(n_conditions == 5)
+
+top_five =
+  all_five |>
+  arrange(desc(m2_charge_pct)) |>
+  head(5)
+
+bottom_five =
+  all_five |>
+  arrange(m2_charge_pct) |>
+  head(5)
+
+all_five_region =
+  all_five |>
+  group_by(region) |>
+  summarize(median_pct = median(m2_charge_pct))
+```
+
+For each pair of conditions, we took the hospitals with at least 30 stays in both and calculated the Spearman correlation between their values for the two conditions. We did this for charges, costs and markup, using both the raw medians from Q1 and the adjusted scores from Q2. To see what "no relationship" would look like, we also shuffled one condition's values across hospitals 1,000 times. The confidence intervals are from 1,000 bootstrap samples of hospitals (see `q3_consistency.md`).
+
+```{r q3-correlations}
+q3_pairs |>
+  filter(model != "M0") |>
+  ggplot(aes(x = rho, y = fct_rev(measure), color = model)) +
+  annotate(
+    "rect",
+    xmin = min(q3_pairs$null_low), xmax = max(q3_pairs$null_high),
+    ymin = -Inf, ymax = Inf,
+    fill = "grey", alpha = .3
+  ) +
+  geom_jitter(width = 0, height = .15, alpha = .8) +
+  scale_x_continuous(limits = c(-0.25, 1)) +
+  labs(
+    x = "Spearman correlation between two conditions",
+    y = NULL,
+    color = NULL,
+    caption = "Each dot is one of the 10 pairs of conditions. Grey band: shuffled hospitals."
+  )
+```
+
+The answer is pretty clearly yes. For charges, the correlation between two conditions is `r q3_range("Charges", "Raw medians")` with raw medians, and `r q3_range("Charges", "Adjusted (Q2)")` after adjusting for patients. If there were no relationship, we would expect values inside the grey band, which never goes above `r round(max(q3_pairs$null_high), 2)`. So a hospital that charges a lot for heart failure almost always charges a lot for sepsis, stroke and the rest.
+
+Costs are a bit less consistent (`r q3_range("Costs", "Raw medians")` raw). The two lowest pairs both involve respiratory infections, which makes sense since most of that group is COVID-19 and may be treated differently. Adjusting for patients makes the cost rankings more similar too (`r q3_range("Costs", "Adjusted (Q2)")`).
+
+Markup is also very consistent (`r q3_range("Markup", "Raw medians")`). This fits the idea that a hospital sets its prices in one way across the board. But we have to be careful here, because of how SPARCS makes costs (see Related Work): each stay's costs come from its charges times the hospital's cost-to-charge ratios. So part of this consistency is built into the data.
+
+Since rankings are so similar, it makes sense to give each hospital one overall score. We averaged each hospital's adjusted charge percentile over the five conditions, for the `r nrow(all_five)` hospitals with at least 30 stays in all of them.
+
+```{r q3-top-bottom}
+tibble(
+  `Most expensive` = top_five$facility_name,
+  `Avg. percentile ` = top_five$m2_charge_pct,
+  `Least expensive` = bottom_five$facility_name,
+  `Avg. percentile` = bottom_five$m2_charge_pct
+) |>
+  knitr::kable(digits = 0)
+```
+
+The most expensive hospitals are big systems around NYC, like Westchester Medical Center and several NYU Langone hospitals, and they are near the top for every condition. The cheapest ones are smaller hospitals upstate. Overall, NYC hospitals are more expensive: their median score is `r round(all_five_region$median_pct[all_five_region$region == "NYC"])`, compared with `r round(all_five_region$median_pct[all_five_region$region == "Rest of state"])` for the rest of the state.
+
+## Cost estimator
+
+```{r estimator-numbers}
+estimator_grid = read_csv("./data/estimator_grid.csv")
+
+estimator_spread =
+  estimator_grid |>
+  group_by(condition, severity) |>
+  summarize(
+    gap = quantile(pred_charges, .9) / quantile(pred_charges, .1),
+    .groups = "drop"
+  )
+```
+
+We also wanted something people could look at for their own situation, so we built a cost estimator for the website (see `estimator.Rmd`). For each condition and severity, we made one typical patient, using the most common age group and the median length of stay. Then we used the Q2 model (hospital, severity, age group and length of stay with the change point) to predict what every hospital with at least 30 stays would charge that same patient. That gives `r nrow(distinct(estimator_grid, condition, severity))` typical patients in total.
+
+For the same typical patient, the 90th percentile hospital charges `r round(min(estimator_spread$gap), 1)` to `r round(max(estimator_spread$gap), 1)` times the 10th. This number is the same for every severity within a condition. That makes sense, because in a model on the log scale the hospital part multiplies the charge by the same amount whatever the patient looks like. On the website, the estimator shows every hospital as a dot for the patient you pick, and you can hover to see the hospital's name.
+
+# Discussion
+
+## What we found
+
+Hospitals in New York charge very different amounts for the same condition. In Q1, the hospital at the 90th percentile charges about `r round(min(q1_gaps$charges_gap), 1)` to `r round(max(q1_gaps$charges_gap), 1)` times what the hospital at the 10th percentile charges, and estimated costs vary less than charges. In Q2, adjusting for severity, age and length of stay only made the gap `r round(min(q2_drops))`% to `r round(max(q2_drops))`% smaller, and knowing the hospital made the prediction error almost half as big. In Q3, the hospital rankings were almost the same for all five conditions. Putting these together, how much a stay is billed depends a lot on the hospital itself, and not mostly on who the patient is.
+
+## Was this what we expected?
+
+Not really. We thought that sicker patients would explain a big part of the gap, because the EDA showed that severity and length of stay matter a lot for each stay. They do matter for each stay, but patients are spread across hospitals in a similar enough way that adjusting for them doesn't change the hospital differences much. We also expected rankings to change more between conditions, since the conditions are pretty different (for example, stroke and kidney infections). Instead, the correlations were above `r round(min(q3_pairs$rho[q3_pairs$measure == "Charges"]), 2)` for charges in every pair. The public hospital result was also more complicated than we thought from the EDA, since public hospitals charge less than nonprofits in NYC but more outside NYC.
+
+## Limitations
+
+- **Charges are not what anyone pays.** Charges are list prices, and costs are the state's estimates. Patients and insurers pay negotiated amounts that are not in SPARCS.
+- **Costs come from charges.** Since SPARCS estimates costs with each hospital's cost-to-charge ratios, costs and charges are not fully separate measures, and the markup results are partly built in.
+- **We only adjusted for what is in the data.** Things like procedures, other illnesses, and how big or specialized a hospital is could explain part of the gap. Length of stay could also be partly the hospital's own choice, so adjusting for it might remove some real hospital differences.
+- **Coding can differ.** Hospitals may not code sepsis and severity the same way, which affects both which stays end up in our data and how well the adjustment works.
+- **One year only.** We only used 2023, and about two-thirds of the respiratory group is COVID-19, so that condition may look different in other years.
+- **No causes.** This is observational data, so we can describe differences between hospitals, but we can't say why they happen.
+
+## What's next
+
+It would be interesting to repeat this with the hospital price files that are now required by law, which show negotiated prices, to see if what insurers actually pay varies as much as charges do. Adding more years would also show if the same hospitals stay at the top over time.
