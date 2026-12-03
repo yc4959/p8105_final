@@ -68,4 +68,4 @@ Placeholder paragraph.
 
 Placeholder: coding quirks, patient mix, anything a reader should know before comparing hospitals.
 
-[All findings for Question 1](q1_gaps.html) · [Question 2](q2_adjusted.html) · [Question 3](q3_consistency.html)
+[All findings for Question 1](findings_q1.html) · [Question 2](findings_q2.html) · [Question 3](findings_q3.html)

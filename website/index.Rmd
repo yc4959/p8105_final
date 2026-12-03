@@ -44,6 +44,7 @@ set.seed(8105)
 <p class="hero-actions">
 <a class="btn-bill on-dark" href="#highlights" data-jump>Explore findings</a>
 <a class="btn-bill on-dark is-outline" href="dashboard.html">Open dashboard</a>
+<a class="btn-bill on-dark is-outline" href="https://github.com/yc4959/p8105_final">GitHub repository</a>
 </p>
 <p class="hero-meta">Yimeng Cao · Zeheng Wei · Yichuan Ma · Jiaxuan Su · Yulin Zhu<br>P8105 Data Science I · Fall 2026</p>
 <p class="scroll-hint">Scroll</p>
@@ -360,7 +361,7 @@ The most expensive tenth and the cheapest tenth. The distance between the 90th a
 
 ### Now look at costs.
 
-The same hospitals, in the same order, placed by the state's estimate of what the stay cost them. [See the full Question 1 analysis →](q1_gaps.html)
+The same hospitals, in the same order, placed by the state's estimate of what the stay cost them. [See the Question 1 findings →](findings_q1.html)
 :::
 
 ::::
@@ -485,7 +486,7 @@ Each dot slides to where the hospital sits once severity, age and length of stay
 
 ### After.
 
-Re-ranked on the adjusted comparison. What is left is the difference patients do not explain. [See the full Question 2 analysis →](q2_adjusted.html)
+Re-ranked on the adjusted comparison. What is left is the difference patients do not explain. [See the Question 2 findings →](findings_q2.html)
 :::
 
 ::::
@@ -637,7 +638,7 @@ In no particular order, the picture looks like noise.
 
 ### Sorted.
 
-Put the most expensive hospitals at the top. Rows that stay dark or stay light all the way across are consistently high or consistently low. [See the full Question 3 analysis →](q3_consistency.html)
+Put the most expensive hospitals at the top. Rows that stay dark or stay light all the way across are consistently high or consistently low. [See the Question 3 findings →](findings_q3.html)
 :::
 
 ::::

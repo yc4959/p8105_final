@@ -26,3 +26,10 @@ for (page in setdiff(list.files("../docs", pattern = "\\.html$", full.names = TR
   html = gsub('src="js/site\\.js(\\?v=[0-9a-z]+)?"', paste0('src="js/site.js?v=', stamp("js/site.js"), '"'), html)
   writeLines(html, page)
 }
+
+# 4. The full report and the Q1-Q3 analyses from the main folder, as pages of the site.
+for (f in c("report", "q1_gaps", "q2_adjusted", "q3_consistency")) {  # [not in class]
+  rmarkdown::render(paste0("../", f, ".Rmd"),
+                    output_format = "html_document",
+                    output_dir = "../docs")
+}

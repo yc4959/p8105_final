@@ -1,0 +1,689 @@
+<!DOCTYPE html>
+
+<html>
+
+<head>
+
+<meta charset="utf-8" />
+<meta name="generator" content="pandoc" />
+<meta http-equiv="X-UA-Compatible" content="IE=EDGE" />
+
+
+
+
+<title>Q2 · After accounting for patients</title>
+
+<script src="site_libs/header-attrs-2.32/header-attrs.js"></script>
+<script src="site_libs/jquery-3.6.0/jquery-3.6.0.min.js"></script>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<link href="site_libs/bootstrap-3.3.5/css/cosmo.min.css" rel="stylesheet" />
+<script src="site_libs/bootstrap-3.3.5/js/bootstrap.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/html5shiv.min.js"></script>
+<script src="site_libs/bootstrap-3.3.5/shim/respond.min.js"></script>
+<style>h1 {font-size: 34px;}
+       h1.title {font-size: 38px;}
+       h2 {font-size: 30px;}
+       h3 {font-size: 24px;}
+       h4 {font-size: 18px;}
+       h5 {font-size: 16px;}
+       h6 {font-size: 12px;}
+       code {color: inherit; background-color: rgba(0, 0, 0, 0.04);}
+       pre:not([class]) { background-color: white }</style>
+<script src="site_libs/jqueryui-1.13.2/jquery-ui.min.js"></script>
+<link href="site_libs/tocify-1.9.1/jquery.tocify.css" rel="stylesheet" />
+<script src="site_libs/tocify-1.9.1/jquery.tocify.js"></script>
+<script src="site_libs/navigation-1.1/tabsets.js"></script>
+<script src="site_libs/navigation-1.1/codefolding.js"></script>
+<link href="site_libs/highlightjs-9.12.0/default.css" rel="stylesheet" />
+<script src="site_libs/highlightjs-9.12.0/highlight.js"></script>
+<link href="site_libs/font-awesome-6.5.2/css/all.min.css" rel="stylesheet" />
+<link href="site_libs/font-awesome-6.5.2/css/v4-shims.min.css" rel="stylesheet" />
+
+<style type="text/css">
+  code{white-space: pre-wrap;}
+  span.smallcaps{font-variant: small-caps;}
+  span.underline{text-decoration: underline;}
+  div.column{display: inline-block; vertical-align: top; width: 50%;}
+  div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+  ul.task-list{list-style: none;}
+    </style>
+
+<style type="text/css">code{white-space: pre;}</style>
+<script type="text/javascript">
+if (window.hljs) {
+  hljs.configure({languages: []});
+  hljs.initHighlightingOnLoad();
+  if (document.readyState && document.readyState === "complete") {
+    window.setTimeout(function() { hljs.initHighlighting(); }, 0);
+  }
+}
+</script>
+
+
+
+
+
+
+<link rel="stylesheet" href="styles.css?v=20261113051006" type="text/css" />
+
+
+
+<style type = "text/css">
+.main-container {
+  max-width: 940px;
+  margin-left: auto;
+  margin-right: auto;
+}
+img {
+  max-width:100%;
+}
+.tabbed-pane {
+  padding-top: 12px;
+}
+.html-widget {
+  margin-bottom: 20px;
+}
+button.code-folding-btn:focus {
+  outline: none;
+}
+summary {
+  display: list-item;
+}
+details > summary > p:only-child {
+  display: inline;
+}
+pre code {
+  padding: 0;
+}
+</style>
+
+
+<style type="text/css">
+.dropdown-submenu {
+  position: relative;
+}
+.dropdown-submenu>.dropdown-menu {
+  top: 0;
+  left: 100%;
+  margin-top: -6px;
+  margin-left: -1px;
+  border-radius: 0 6px 6px 6px;
+}
+.dropdown-submenu:hover>.dropdown-menu {
+  display: block;
+}
+.dropdown-submenu>a:after {
+  display: block;
+  content: " ";
+  float: right;
+  width: 0;
+  height: 0;
+  border-color: transparent;
+  border-style: solid;
+  border-width: 5px 0 5px 5px;
+  border-left-color: #cccccc;
+  margin-top: 5px;
+  margin-right: -10px;
+}
+.dropdown-submenu:hover>a:after {
+  border-left-color: #adb5bd;
+}
+.dropdown-submenu.pull-left {
+  float: none;
+}
+.dropdown-submenu.pull-left>.dropdown-menu {
+  left: -100%;
+  margin-left: 10px;
+  border-radius: 6px 0 6px 6px;
+}
+</style>
+
+<script type="text/javascript">
+// manage active state of menu based on current page
+$(document).ready(function () {
+  // active menu anchor
+  href = window.location.pathname
+  href = href.substr(href.lastIndexOf('/') + 1)
+  if (href === "")
+    href = "index.html";
+  var menuAnchor = $('a[href="' + href + '"]');
+
+  // mark the anchor link active (and if it's in a dropdown, also mark that active)
+  var dropdown = menuAnchor.closest('li.dropdown');
+  if (window.bootstrap) { // Bootstrap 4+
+    menuAnchor.addClass('active');
+    dropdown.find('> .dropdown-toggle').addClass('active');
+  } else { // Bootstrap 3
+    menuAnchor.parent().addClass('active');
+    dropdown.addClass('active');
+  }
+
+  // Navbar adjustments
+  var navHeight = $(".navbar").first().height() + 15;
+  var style = document.createElement('style');
+  var pt = "padding-top: " + navHeight + "px; ";
+  var mt = "margin-top: -" + navHeight + "px; ";
+  var css = "";
+  // offset scroll position for anchor links (for fixed navbar)
+  for (var i = 1; i <= 6; i++) {
+    css += ".section h" + i + "{ " + pt + mt + "}\n";
+  }
+  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\n" + css;
+  document.head.appendChild(style);
+});
+</script>
+
+<!-- tabsets -->
+
+<style type="text/css">
+.tabset-dropdown > .nav-tabs {
+  display: inline-table;
+  max-height: 500px;
+  min-height: 44px;
+  overflow-y: auto;
+  border: 1px solid #ddd;
+  border-radius: 4px;
+}
+
+.tabset-dropdown > .nav-tabs > li.active:before, .tabset-dropdown > .nav-tabs.nav-tabs-open:before {
+  content: "\e259";
+  font-family: 'Glyphicons Halflings';
+  display: inline-block;
+  padding: 10px;
+  border-right: 1px solid #ddd;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li.active:before {
+  content: "\e258";
+  font-family: 'Glyphicons Halflings';
+  border: none;
+}
+
+.tabset-dropdown > .nav-tabs > li.active {
+  display: block;
+}
+
+.tabset-dropdown > .nav-tabs > li > a,
+.tabset-dropdown > .nav-tabs > li > a:focus,
+.tabset-dropdown > .nav-tabs > li > a:hover {
+  border: none;
+  display: inline-block;
+  border-radius: 4px;
+  background-color: transparent;
+}
+
+.tabset-dropdown > .nav-tabs.nav-tabs-open > li {
+  display: block;
+  float: none;
+}
+
+.tabset-dropdown > .nav-tabs > li {
+  display: none;
+}
+</style>
+
+<!-- code folding -->
+<style type="text/css">
+.code-folding-btn { margin-bottom: 4px; }
+</style>
+
+
+
+<style type="text/css">
+
+#TOC {
+  margin: 25px 0px 20px 0px;
+}
+@media (max-width: 768px) {
+#TOC {
+  position: relative;
+  width: 100%;
+}
+}
+
+@media print {
+.toc-content {
+  /* see https://github.com/w3c/csswg-drafts/issues/4434 */
+  float: right;
+}
+}
+
+.toc-content {
+  padding-left: 30px;
+  padding-right: 40px;
+}
+
+div.main-container {
+  max-width: 1200px;
+}
+
+div.tocify {
+  width: 20%;
+  max-width: 260px;
+  max-height: 85%;
+}
+
+@media (min-width: 768px) and (max-width: 991px) {
+  div.tocify {
+    width: 25%;
+  }
+}
+
+@media (max-width: 767px) {
+  div.tocify {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.tocify ul, .tocify li {
+  line-height: 20px;
+}
+
+.tocify-subheader .tocify-item {
+  font-size: 0.90em;
+}
+
+.tocify .list-group-item {
+  border-radius: 0px;
+}
+
+
+</style>
+
+
+
+</head>
+
+<body>
+
+
+<div class="container-fluid main-container">
+
+
+<!-- setup 3col/9col grid for toc_float and main content  -->
+<div class="row">
+<div class="col-xs-12 col-sm-4 col-md-3">
+<div id="TOC" class="tocify">
+</div>
+</div>
+
+<div class="toc-content col-xs-12 col-sm-8 col-md-9">
+
+
+
+
+<div class="navbar navbar-default  navbar-fixed-top" role="navigation">
+  <div class="container">
+    <div class="navbar-header">
+      <button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-bs-toggle="collapse" data-target="#navbar" data-bs-target="#navbar">
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+        <span class="icon-bar"></span>
+      </button>
+      <a class="navbar-brand" href="index.html">Same Diagnosis, Different Bills?</a>
+    </div>
+    <div id="navbar" class="navbar-collapse collapse">
+      <ul class="nav navbar-nav">
+        
+      </ul>
+      <ul class="nav navbar-nav navbar-right">
+        <li>
+  <a href="index.html">Overview</a>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Findings
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="findings_q1.html">Q1 · How far apart are hospitals?</a>
+    </li>
+    <li>
+      <a href="findings_q2.html">Q2 · After accounting for patients</a>
+    </li>
+    <li>
+      <a href="findings_q3.html">Q3 · Across conditions</a>
+    </li>
+  </ul>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Analyses
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="q1_gaps.html">Q1 · Full analysis</a>
+    </li>
+    <li>
+      <a href="q2_adjusted.html">Q2 · Full analysis</a>
+    </li>
+    <li>
+      <a href="q3_consistency.html">Q3 · Full analysis</a>
+    </li>
+  </ul>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Conditions
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="heart_failure.html">Heart failure</a>
+    </li>
+    <li>
+      <a href="respiratory.html">Major respiratory infections</a>
+    </li>
+    <li>
+      <a href="stroke.html">Ischemic stroke</a>
+    </li>
+    <li>
+      <a href="sepsis.html">Sepsis</a>
+    </li>
+    <li>
+      <a href="kidney_uti.html">Kidney and urinary tract infections</a>
+    </li>
+  </ul>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Explore
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="dashboard.html">Dashboard</a>
+    </li>
+    <li>
+      <a href="dashboard.html#map">Hospital map</a>
+    </li>
+    <li>
+      <a href="dashboard.html#cost-estimator">Cost estimator</a>
+    </li>
+  </ul>
+</li>
+<li class="dropdown">
+  <a href="#" class="dropdown-toggle" data-toggle="dropdown" role="button" data-bs-toggle="dropdown" aria-expanded="false">
+    Data
+     
+    <span class="caret"></span>
+  </a>
+  <ul class="dropdown-menu" role="menu">
+    <li>
+      <a href="data.html">Data and methods</a>
+    </li>
+    <li>
+      <a href="eda.html">Exploratory analysis</a>
+    </li>
+  </ul>
+</li>
+<li>
+  <a href="report.html">Report</a>
+</li>
+<li>
+  <a href="team.html">Team</a>
+</li>
+<li>
+  <a href="https://github.com/yc4959/p8105_final">
+    <span class="fa fa-github fa-lg"></span>
+     
+  </a>
+</li>
+      </ul>
+    </div><!--/.nav-collapse -->
+  </div><!--/.container -->
+</div><!--/.navbar -->
+
+<div id="header">
+
+<div class="btn-group pull-right float-right">
+<button type="button" class="btn btn-default btn-xs btn-secondary btn-sm dropdown-toggle" data-toggle="dropdown" data-bs-toggle="dropdown" aria-haspopup="true" aria-expanded="false"><span>Code</span> <span class="caret"></span></button>
+<ul class="dropdown-menu dropdown-menu-right" style="min-width: 50px;">
+<li><a id="rmd-show-all-code" href="#">Show All Code</a></li>
+<li><a id="rmd-hide-all-code" href="#">Hide All Code</a></li>
+</ul>
+</div>
+
+
+
+
+</div>
+
+
+<div class="page-head">
+<span class="eyebrow">Question 2</span>
+<div class="page-title" role="heading" aria-level="1">
+What changes once we account for patients?
+</div>
+<p class="lede">
+Hospitals treat different patients. We compare hospitals again after
+adjusting for severity of illness, age group and length of stay, on the
+same stays and the same scale.
+</p>
+</div>
+<div class="takeaway">
+<p><span class="k">Key finding</span> Accounting for patients narrows
+the charge gap between the 90th and 10th percentile hospital by only 6%
+to 21%. After adjustment the gap is still 3.7 to 4.8 times.</p>
+</div>
+<div id="approach" class="section level2">
+<h2>Approach</h2>
+<p>For each condition we fit three linear models on the log scale, using
+the same stays (hospitals with at least 30 stays, estimated costs of at
+least $500):</p>
+<pre class="r"><code>lm(log(charges) ~ hospital, data = condition_data)                                    # M0: hospital only
+lm(log(charges) ~ severity + age_group + log(1 + los), data = condition_data)         # M1: patients only
+lm(log(charges) ~ hospital + severity + age_group + log(1 + los), data = condition_data) # M2: both</code></pre>
+<p>Each hospital gets two scores: from M0 (before adjustment) and from
+M2 with every hospital given the same mix of patients (after
+adjustment). Both are geometric means in dollars, so the before and
+after gaps are measured the same way. The same models were fitted to
+estimated costs.</p>
+</div>
+<div id="before-and-after" class="section level2">
+<h2>Before and after</h2>
+<pre class="r"><code>gap_summary |&gt;
+  pivot_longer(c(before, after), names_to = &quot;adjustment&quot;, values_to = &quot;ratio&quot;) |&gt;
+  mutate(adjustment = factor(adjustment, levels = c(&quot;before&quot;, &quot;after&quot;), labels = c(&quot;Before adjustment&quot;, &quot;After adjustment&quot;))) |&gt;
+  ggplot(aes(x = ratio, y = fct_rev(condition), fill = adjustment)) +
+  geom_col(position = position_dodge(width = 0.7), width = 0.65) +
+  scale_fill_manual(values = c(&quot;Before adjustment&quot; = site_mid, &quot;After adjustment&quot; = site_high)) +
+  scale_x_continuous(labels = \(x) str_c(x, &quot;×&quot;)) +
+  labs(x = &quot;Charges: 90th ÷ 10th percentile hospital&quot;, y = NULL, fill = NULL) +
+  theme_site()</code></pre>
+<p><img src="findings_q2_files/figure-html/before_after-1.png" alt="" width="1200" /></p>
+<p><span class="fig-note">Figure 1. Spread of hospital charges before
+and after accounting for severity, age group and length of stay. SPARCS
+2023.</span></p>
+<pre class="r"><code>gap_summary |&gt;
+  transmute(
+    Condition = condition,
+    Hospitals = hospitals,
+    Before = before,
+    After = after,
+    `Narrower by (%)` = reduction
+  ) |&gt;
+  knitr::kable(digits = 1)</code></pre>
+<table>
+<thead>
+<tr class="header">
+<th align="left">Condition</th>
+<th align="right">Hospitals</th>
+<th align="right">Before</th>
+<th align="right">After</th>
+<th align="right">Narrower by (%)</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Heart failure</td>
+<td align="right">159</td>
+<td align="right">5.7</td>
+<td align="right">4.7</td>
+<td align="right">16.8</td>
+</tr>
+<tr class="even">
+<td align="left">Respiratory infection</td>
+<td align="right">156</td>
+<td align="right">4.8</td>
+<td align="right">4.5</td>
+<td align="right">5.5</td>
+</tr>
+<tr class="odd">
+<td align="left">Stroke</td>
+<td align="right">126</td>
+<td align="right">4.7</td>
+<td align="right">3.7</td>
+<td align="right">20.8</td>
+</tr>
+<tr class="even">
+<td align="left">Sepsis</td>
+<td align="right">164</td>
+<td align="right">6.0</td>
+<td align="right">4.8</td>
+<td align="right">20.5</td>
+</tr>
+<tr class="odd">
+<td align="left">Kidney/UTI</td>
+<td align="right">148</td>
+<td align="right">5.0</td>
+<td align="right">4.5</td>
+<td align="right">9.6</td>
+</tr>
+</tbody>
+</table>
+<p><span class="fig-note">Table 1. Charges: 90th ÷ 10th percentile
+hospital, before and after adjustment.</span></p>
+<p>Most of the gap between hospitals is still there once patients are
+held equal. The largest narrowing is for stroke, the smallest for
+respiratory infection.</p>
+</div>
+<div id="what-the-patient-variables-do" class="section level2">
+<h2>What the patient variables do</h2>
+<pre class="r"><code>placeholder_fig(&quot;Figure 2. Coefficients for severity, age group\nand length of stay, by condition&quot;)</code></pre>
+<p><img src="findings_q2_files/figure-html/coefficients_placeholder-1.png" alt="" width="1200" /></p>
+<p>Placeholder text.</p>
+</div>
+<div id="does-knowing-the-hospital-improve-prediction"
+class="section level2">
+<h2>Does knowing the hospital improve prediction?</h2>
+<pre class="r"><code>placeholder_fig(&quot;Figure 3. Cross-validated RMSE\nmodels with and without hospital; linear vs. piecewise length of stay&quot;)</code></pre>
+<p><img src="findings_q2_files/figure-html/cv_placeholder-1.png" alt="" width="1200" /></p>
+<p>Placeholder text: cross-validation setup and what the comparison
+shows.</p>
+</div>
+<div id="public-and-nonprofit-hospitals" class="section level2">
+<h2>Public and nonprofit hospitals</h2>
+<pre class="r"><code>placeholder_fig(&quot;Figure 4. Adjusted differences by ownership\nwithin each region&quot;)</code></pre>
+<p><img src="findings_q2_files/figure-html/ownership_placeholder-1.png" alt="" width="1200" /></p>
+<p>Placeholder text. This question was added during the project; the
+report explains why.</p>
+</div>
+<div id="what-to-keep-in-mind" class="section level2">
+<h2>What to keep in mind</h2>
+<ul>
+<li>Length of stay may itself reflect hospital practice, so results
+describe differences among stays of similar length.</li>
+<li>The data are observational. We describe differences; we do not claim
+causes.</li>
+</ul>
+<p>Next: <a href="findings_q3.html">is an expensive hospital expensive
+for everything? →</a></p>
+</div>
+
+<div class="site-footer">
+  P8105 Data Science I · Columbia Mailman School of Public Health · Fall 2026 ·
+  Data: New York State Department of Health, SPARCS 2023 ·
+  Charges are billed amounts, not what patients paid.
+</div>
+<script src="js/site.js?v=20261113044638"></script>
+
+
+</div>
+</div>
+
+</div>
+
+<script>
+
+// add bootstrap table styles to pandoc tables
+function bootstrapStylePandocTables() {
+  $('tr.odd').parent('tbody').parent('table').addClass('table table-condensed');
+}
+$(document).ready(function () {
+  bootstrapStylePandocTables();
+});
+
+
+</script>
+
+<!-- tabsets -->
+
+<script>
+$(document).ready(function () {
+  window.buildTabsets("TOC");
+});
+
+$(document).ready(function () {
+  $('.tabset-dropdown > .nav-tabs > li').click(function () {
+    $(this).parent().toggleClass('nav-tabs-open');
+  });
+});
+</script>
+
+<!-- code folding -->
+<script>
+$(document).ready(function () {
+  window.initializeCodeFolding("hide" === "show");
+});
+</script>
+
+<script>
+$(document).ready(function ()  {
+
+    // temporarily add toc-ignore selector to headers for the consistency with Pandoc
+    $('.unlisted.unnumbered').addClass('toc-ignore')
+
+    // move toc-ignore selectors from section div to header
+    $('div.section.toc-ignore')
+        .removeClass('toc-ignore')
+        .children('h1,h2,h3,h4,h5').addClass('toc-ignore');
+
+    // establish options
+    var options = {
+      selectors: "h1,h2,h3",
+      theme: "bootstrap3",
+      context: '.toc-content',
+      hashGenerator: function (text) {
+        return text.replace(/[.\\/?&!#<>]/g, '').replace(/\s/g, '_');
+      },
+      ignoreSelector: ".toc-ignore",
+      scrollTo: 0
+    };
+    options.showAndHide = true;
+    options.smoothScroll = true;
+
+    // tocify
+    var toc = $("#TOC").tocify(options).data("toc-tocify");
+});
+</script>
+
+<!-- dynamically load mathjax for compatibility with self-contained -->
+<script>
+  (function () {
+    var script = document.createElement("script");
+    script.type = "text/javascript";
+    script.src  = "https://mathjax.rstudio.com/latest/MathJax.js?config=TeX-AMS-MML_HTMLorMML";
+    document.getElementsByTagName("head")[0].appendChild(script);
+  })();
+</script>
+
+</body>
+</html>

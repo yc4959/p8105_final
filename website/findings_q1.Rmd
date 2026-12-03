@@ -48,7 +48,7 @@ For the same condition, a hospital at the 90th percentile charges `r fmt(min(gap
 
 ## Approach
 
-Within each condition we took every hospital's median charge and median estimated cost per stay, after dropping stays with estimated costs under $500. Hospitals with at least 30 stays for a condition are ranked; each median has a 95% bootstrap interval. We summarise the gap with the ratio of the 90th to the 10th percentile of hospital medians, which is not driven by a few very small or very unusual hospitals. These comparisons do not yet account for differences in patients; that is [Question 2](q2_adjusted.html).
+Within each condition we took every hospital's median charge and median estimated cost per stay, after dropping stays with estimated costs under $500. Hospitals with at least 30 stays for a condition are ranked; each median has a 95% bootstrap interval. We summarise the gap with the ratio of the 90th to the 10th percentile of hospital medians, which is not driven by a few very small or very unusual hospitals. These comparisons do not yet account for differences in patients; that is [Question 2](findings_q2.html).
 
 ## The size of the gap
 
@@ -169,4 +169,4 @@ Charges and costs move together (Spearman correlation `r fmt(min(gap_table$spear
 - "The typical hospital" means the median of the hospital medians for a condition, not the median of all stays.
 - Nothing here is adjusted for patients yet.
 
-Next: [what changes once we account for patients →](q2_adjusted.html)
+Next: [what changes once we account for patients →](findings_q2.html)

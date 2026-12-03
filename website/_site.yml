@@ -9,10 +9,18 @@ navbar:
     - text: "Findings"
       menu:
         - text: "Q1 · How far apart are hospitals?"
-          href: q1_gaps.html
+          href: findings_q1.html
         - text: "Q2 · After accounting for patients"
-          href: q2_adjusted.html
+          href: findings_q2.html
         - text: "Q3 · Across conditions"
+          href: findings_q3.html
+    - text: "Analyses"
+      menu:
+        - text: "Q1 · Full analysis"
+          href: q1_gaps.html
+        - text: "Q2 · Full analysis"
+          href: q2_adjusted.html
+        - text: "Q3 · Full analysis"
           href: q3_consistency.html
     - text: "Conditions"
       menu:

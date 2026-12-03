@@ -116,4 +116,4 @@ Placeholder text. This question was added during the project; the report explain
 - Length of stay may itself reflect hospital practice, so results describe differences among stays of similar length.
 - The data are observational. We describe differences; we do not claim causes.
 
-Next: [is an expensive hospital expensive for everything? →](q3_consistency.html)
+Next: [is an expensive hospital expensive for everything? →](findings_q3.html)
