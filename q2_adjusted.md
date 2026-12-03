@@ -527,9 +527,10 @@ cat("Rows:", nrow(hospital_adjusted), "\n")
 print(names(hospital_adjusted))
 ```
 
-    ##  [1] "condition"          "hosp_id"            "facility_name"      "n"                 
-    ##  [5] "ownership"          "region"             "median_charges"     "median_costs"      
-    ##  [9] "charges_unadjusted" "charges_adjusted"   "costs_unadjusted"   "costs_adjusted"
+    ##  [1] "condition"          "hosp_id"            "facility_name"     
+    ##  [4] "n"                  "ownership"          "region"            
+    ##  [7] "median_charges"     "median_costs"       "charges_unadjusted"
+    ## [10] "charges_adjusted"   "costs_unadjusted"   "costs_adjusted"
 
 # Discussion / limitations
 
