@@ -112,14 +112,11 @@ headline_adjusted =
   round(1)
 
 headline_consistent =
-  hospital_medians |>
-  filter(n_stays >= min_cases) |>
-  group_by(condition) |>
-  mutate(top_quarter = median_charges >= quantile(median_charges, 0.75)) |>
-  group_by(hosp_id) |>
-  summarize(n_conditions = n(), n_top = sum(top_quarter)) |>
-  filter(n_conditions == 5, n_top == 5) |>
-  nrow()
+  read_csv(file.path(team_data, "q3_pairs.csv"), show_col_types = FALSE) |>
+  filter(measure == "Charges", model == "Raw median") |>
+  summarize(rho = median(rho)) |>
+  pull(rho) |>
+  round(2)
 ```
 
 ::::: {#highlights .screen .is-tinted data-bg="highlights"}
@@ -153,9 +150,9 @@ The gap between the 90th and 10th percentile hospital after accounting for sever
 
 ::: {.card-bill}
 [Question 3 · consistency]{.k}
-<span class="v" data-count="`r headline_consistent`" data-decimals="0">`r headline_consistent`</span>
+<span class="v" data-count="`r headline_consistent`" data-decimals="2">`r headline_consistent`</span>
 
-Hospitals in the most expensive quarter for all five conditions. `r demo_badge`
+Rank correlation of hospital charges between two conditions (median of the ten pairs; 1 means the same order).
 :::
 
 ::: {.card-bill}
@@ -621,7 +618,7 @@ scrolly_script(q3_marks, q3_states)
 
 ### One hospital, five bills.
 
-Read across the row: is this hospital above or below the typical hospital for each condition? `r demo_badge`
+Read across the row: is this hospital above or below the typical hospital for each condition?
 :::
 
 ::: {.step}

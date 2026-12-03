@@ -27,7 +27,7 @@ for (page in setdiff(list.files("../docs", pattern = "\\.html$", full.names = TR
   writeLines(html, page)
 }
 
-# 4. The full report and the Q1-Q3 analyses from the main folder, as pages of the site.
+# 4. The full report, the exploratory analysis and the Q1-Q3 analyses from the main folder, as pages of the site.
 #    They keep their own content; only the look is shared with the rest of the site:
 #    the same navigation bar, stylesheet and footer, a floating table of contents,
 #    and code hidden behind "Code" buttons.
@@ -52,7 +52,7 @@ writeLines(c(
 footer_file = tempfile(fileext = ".html")
 writeLines(gsub('src="js/site\\.js(\\?v=[0-9a-z]+)?"', paste0('src="js/site.js?v=', stamp("js/site.js"), '"'), readLines("footer.html")), footer_file)
 
-for (f in c("report", "q1_gaps", "q2_adjusted", "q3_consistency")) {  # [not in class]
+for (f in c("report", "eda", "q1_gaps", "q2_adjusted", "q3_consistency")) {  # [not in class]
   rmarkdown::render(
     paste0("../", f, ".Rmd"),
     output_format = rmarkdown::html_document(

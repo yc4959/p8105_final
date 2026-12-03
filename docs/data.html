@@ -455,8 +455,6 @@ Two public datasets from the New York State Department of Health, one
 cleaning pipeline, and a short list of rules applied everywhere.
 </p>
 </div>
-<!-- The facts on this page come from the team briefing (data_check / data_pipeline / analysis_rules).
-     TODO (team): confirm each number against the final code before submission. -->
 <div id="sources" class="section level2">
 <h2>Sources</h2>
 <table>
@@ -555,27 +553,39 @@ left out because their care settings are different.</p>
 </div>
 <div id="cleaning" class="section level2">
 <h2>Cleaning</h2>
-<p>Placeholder list, to be checked against
-<code>data_pipeline.Rmd</code>:</p>
+<p>From <code>data_pipeline.Rmd</code>:</p>
 <ul>
-<li>Stays with no hospital identifier are dropped (184 of 282,628),
-leaving 282,444.</li>
+<li>Only the five conditions are downloaded through the API: 282,628
+stays.</li>
+<li>Stays with no hospital identifier are dropped (184), leaving
+282,444.</li>
 <li>Charges and costs arrive as text with commas and are converted to
 numbers.</li>
-<li>Length of stay recorded as “120 +” is set to 120 and flagged.</li>
-<li>Severity, age group and payer are stored as ordered categories.</li>
-<li>Hospital identifiers are matched to the facility file for ownership
-and location; 186 of 192 hospitals match.</li>
+<li>Length of stay recorded as “120 +” is set to 120 and flagged (127
+stays).</li>
+<li>Severity, age group, payer and condition are stored as ordered
+categories.</li>
+<li>Hospitals are matched to the facility file for ownership and
+location: 186 of 192 hospitals match. All matched hospitals are
+nonprofit (157) or public (29); there are no for-profit hospitals in the
+data.</li>
 </ul>
 </div>
 <div id="rules-used-in-every-analysis" class="section level2">
 <h2>Rules used in every analysis</h2>
+<p>From <code>analysis_rules.Rmd</code>:</p>
 <ol style="list-style-type: decimal">
-<li>Stays with estimated costs below $500 are excluded.</li>
-<li>Rankings, comparisons across conditions and regression use hospitals
-with at least 30 stays for the condition. The funnel plot uses every
-hospital.</li>
-<li>Stays where charges are below costs are kept.</li>
+<li><strong>Very low costs.</strong> The 20 stays with estimated costs
+under $500 are dropped; they are too low to be real hospital stays.</li>
+<li><strong>Small hospitals.</strong> Rankings, regression and
+comparisons across conditions use hospitals with at least 30 stays for
+the condition. This keeps 126 to 164 hospitals per condition and over
+99% of stays. The funnel plot uses every hospital, because it is meant
+to show how much small hospitals vary by chance.</li>
+<li><strong>Charges below costs.</strong> The 3,546 stays (1.3%) where
+charges are lower than estimated costs are kept. Most are from BronxCare
+Hospital Center, where 84% of stays look like this, which reflects how
+that hospital sets prices rather than a data error.</li>
 </ol>
 </div>
 <div id="variables" class="section level2">
@@ -630,10 +640,30 @@ outcome)</td>
 </div>
 <div id="methods-in-brief" class="section level2">
 <h2>Methods in brief</h2>
-<p>Placeholder paragraph: bootstrap intervals for hospital medians;
-regression on the log scale fitted separately for each condition;
-cross-validation to compare models; rank correlation across
-conditions.</p>
+<ul>
+<li><strong>How far apart are hospitals (<a
+href="findings_q1.html">Q1</a>).</strong> For each hospital and
+condition, the median charge and median estimated cost per stay, with
+95% bootstrap intervals. The gap is the ratio of the 90th to the 10th
+percentile of hospital medians. A funnel plot checks whether outlying
+hospitals are more than small-number noise.</li>
+<li><strong>After accounting for patients (<a
+href="findings_q2.html">Q2</a>).</strong> Linear models on the log
+scale, fitted separately for each condition: hospital only, patients
+only (severity, age group, length of stay with a bend at 6 days), and
+both. Each hospital is scored with the same mix of patients, and the
+90th to 10th percentile gap is compared before and after. Twenty random
+80/20 splits compare the prediction error of four models.</li>
+<li><strong>Across conditions (<a
+href="findings_q3.html">Q3</a>).</strong> Spearman rank correlation
+between hospitals’ charges, costs and charge-to-cost ratios for every
+pair of conditions, with 1,000 bootstrap samples for the interval and
+randomly shuffled rankings as a baseline.</li>
+<li><strong>Cost estimator (<a
+href="dashboard.html#cost-estimator">dashboard</a>).</strong> Predicted
+charges at each hospital for a patient profile the reader chooses, from
+the regression model in <code>estimator.Rmd</code>.</li>
+</ul>
 </div>
 <div id="limitations" class="section level2">
 <h2>Limitations</h2>
@@ -648,9 +678,21 @@ causes.</li>
 </div>
 <div id="reproduce-this-project" class="section level2">
 <h2>Reproduce this project</h2>
-<p>Placeholder: the order in which to run the files, starting from
-<code>data_pipeline.Rmd</code>, and the command that builds the site
-(<code>source("build.R")</code>).</p>
+<p>Everything is in the <a
+href="https://github.com/yc4959/p8105_final">GitHub repository</a>. Run
+the files in this order from the main folder:</p>
+<ol style="list-style-type: decimal">
+<li><code>data_pipeline.Rmd</code> downloads both datasets and writes
+<code>data/sparcs_clean.csv</code>.</li>
+<li><code>analysis_rules.Rmd</code> and <code>eda.Rmd</code> describe
+the data and justify the rules.</li>
+<li><code>q1_gaps.Rmd</code>, <code>q2_adjusted.Rmd</code>,
+<code>q3_consistency.Rmd</code> and <code>estimator.Rmd</code> write the
+result files in <code>data/</code>.</li>
+<li>In <code>website/</code>, <code>source("build.R")</code> builds this
+site into <code>docs/</code>. The site only reads the files in
+<code>data/</code>.</li>
+</ol>
 </div>
 
 <div class="site-footer">

@@ -13,6 +13,25 @@ library(tidyverse)
 knitr::opts_chunk$set(message = FALSE, warning = FALSE, fig.retina = 2, dpi = 150, fig.width = 8, fig.height = 4.2)
 
 source("R/site_helpers.R")
+
+# Q3 output (q3_consistency.Rmd in the main repository)
+pairs =
+  read_csv(file.path(team_data, "q3_pairs.csv"), show_col_types = FALSE) |>
+  mutate(
+    first = fct_relevel(first, condition_levels),
+    second = fct_relevel(second, condition_levels),
+    pair = str_c(first, " / ", second),
+    model = factor(model, levels = c("Raw median", "M0", "M2"), labels = c("Hospital medians", "Before adjustment", "After adjustment")),
+    measure = factor(measure, levels = c("Charges", "Costs", "Markup"), labels = c("Charges", "Estimated costs", "Charge-to-cost ratio"))
+  )
+
+consistency = read_csv(file.path(team_data, "hospital_consistency.csv"), show_col_types = FALSE)
+complete_hospitals = consistency |> filter(n_conditions == 5)
+
+charges_raw = pairs |> filter(measure == "Charges", model == "Hospital medians")
+costs_raw = pairs |> filter(measure == "Estimated costs", model == "Hospital medians")
+
+fmt = function(x, d = 2) sprintf(str_c("%.", d, "f"), x)
 ```
 
 <div class="page-head">
@@ -22,41 +41,97 @@ source("R/site_helpers.R")
 </div>
 
 ::: {.takeaway}
-[Key finding `r demo_badge`]{.k}
-Placeholder: one sentence on how strongly hospital rankings agree across conditions.
+[Key finding]{.k}
+Yes. Hospital rankings by charges are almost the same for every pair of conditions: Spearman correlations of `r fmt(min(charges_raw$rho))` to `r fmt(max(charges_raw$rho))`, where shuffled rankings would give about 0. Being expensive is a property of the hospital, not of the condition.
 :::
 
 ## Approach
 
-Placeholder text. Rank correlations for each pair of conditions, using only hospitals with at least 30 stays in both; the number of hospitals in each pair is reported.
+For every pair of conditions we take the hospitals with at least 30 eligible stays in both (125 to 155 hospitals per pair) and compute the Spearman rank correlation of their charges. The 95% interval comes from 1,000 bootstrap samples of hospitals; as a baseline, the same correlation is computed 1,000 times with one ranking shuffled at random. We repeat this for estimated costs and for the charge-to-cost ratio, and with three hospital scores: the hospital median from [Question 1](findings_q1.html), and the scores before and after adjusting for patients from [Question 2](findings_q2.html).
 
 ## Do the rankings agree?
 
-```{r correlation_placeholder}
-placeholder_fig("Figure 1. Spearman correlation between conditions\nbefore and after adjustment, with bootstrap intervals")
+```{r correlation, fig.height = 5.4}
+pairs |>
+  filter(measure == "Charges", model != "Before adjustment") |>
+  mutate(pair = fct_reorder(pair, rho)) |>
+  ggplot(aes(x = rho, y = pair, color = model)) +
+  geom_linerange(aes(xmin = low, xmax = high), position = position_dodge(width = 0.55)) +
+  geom_point(size = 2.2, position = position_dodge(width = 0.55)) +
+  scale_color_manual(values = c("Hospital medians" = site_mid, "After adjustment" = site_high)) +
+  scale_x_continuous(limits = c(0.9, 1)) +
+  labs(x = "Spearman correlation of hospital charges (95% bootstrap interval)", y = NULL, color = NULL) +
+  theme_site() +
+  theme(legend.position = "bottom")
 ```
 
-Placeholder text.
+[Figure 1. Rank correlation of hospital charges for each pair of conditions. With shuffled rankings the correlation stays between `r fmt(min(charges_raw$null_low))` and `r fmt(max(charges_raw$null_high))`. SPARCS 2023.]{.fig-note}
+
+Every pair agrees closely, and adjusting for severity, age group and length of stay makes the agreement stronger, not weaker (`r fmt(min(pairs$rho[pairs$measure == "Charges" & pairs$model == "After adjustment"]))` to `r fmt(max(pairs$rho[pairs$measure == "Charges" & pairs$model == "After adjustment"]))`). So the agreement is not because some hospitals simply treat sicker patients in every condition.
+
+```{r measure_table}
+pairs |>
+  group_by(Measure = measure, model) |>
+  summarize(range = str_c(fmt(min(rho)), " to ", fmt(max(rho))), .groups = "drop") |>
+  pivot_wider(names_from = model, values_from = range) |>
+  knitr::kable(align = "lccc")
+```
+
+[Table 1. Lowest and highest Spearman correlation across the ten pairs of conditions, by measure and hospital score.]{.fig-note}
+
+Estimated costs agree a little less than charges (`r fmt(min(costs_raw$rho))` to `r fmt(max(costs_raw$rho))` for hospital medians), and the charge-to-cost ratio agrees about as well as charges. The pricing decision, more than the resources used, is what a hospital carries from one condition to the next.
 
 ## Hospital by condition
 
-```{r heatmap_placeholder, fig.height = 5.4}
-placeholder_fig("Figure 2. Heatmap of hospitals × conditions\ngrey cells where a hospital has too few cases")
+```{r heatmap, fig.height = 6.2}
+read_hospital_medians() |>
+  filter(n_stays >= min_cases, hosp_id %in% complete_hospitals$hosp_id) |>
+  group_by(condition) |>
+  mutate(pct = 100 * percent_rank(median_charges)) |>
+  ungroup() |>
+  left_join(complete_hospitals |> select(hosp_id, raw_charge_pct), by = "hosp_id") |>
+  mutate(hospital = fct_reorder(factor(hosp_id), raw_charge_pct)) |>
+  ggplot(aes(x = condition, y = hospital, fill = pct)) +
+  geom_tile(color = "white", linewidth = 0.15) +
+  scale_fill_gradientn(colours = c(site_low, site_mid, site_high), limits = c(0, 100)) +
+  labs(x = NULL, y = "Hospitals, lowest to highest average percentile", fill = "Charge\npercentile") +
+  theme_site() +
+  theme(axis.text.y = element_blank(), panel.grid = element_blank())
 ```
 
-Placeholder text. An interactive version is in the [dashboard](dashboard.html).
+[Figure 2. Each hospital's charge percentile within each condition, for the `r nrow(complete_hospitals)` hospitals with at least 30 stays in all five. SPARCS 2023.]{.fig-note}
+
+Rows are almost a single colour from left to right: a hospital that is dark for one condition is dark for all of them. An interactive version is in the [dashboard](dashboard.html).
 
 ## Consistently high, consistently low
 
-```{r top_bottom_placeholder}
-placeholder_fig("Table 1. The ten most and ten least expensive hospitals\nacross all five conditions")
+```{r top_bottom}
+high = complete_hospitals |> arrange(desc(raw_charge_pct), hosp_id) |> slice_head(n = 10)
+low = complete_hospitals |> arrange(raw_charge_pct, hosp_id) |> slice_head(n = 10)
+
+tibble(
+  `Highest charges` = high$facility_name,
+  `Average percentile` = high$raw_charge_pct,
+  `Lowest charges` = low$facility_name,
+  ` Average percentile` = low$raw_charge_pct
+) |>
+  knitr::kable(digits = 1)
 ```
 
-Placeholder text, including the comparison with a shuffled baseline.
+[Table 2. The ten hospitals with the highest and lowest average charge percentile across the five conditions; each condition counts equally.]{.fig-note}
+
+```{r top_regions, include = FALSE}
+top_nyc = sum(high$region == "NYC")
+low_nyc = sum(low$region == "NYC")
+top_nyu = sum(str_detect(high$facility_name, "NYU Langone"))
+```
+
+`r top_nyc` of the ten most expensive hospitals are in New York City, against `r low_nyc` of the ten least expensive. `r top_nyu` of the ten most expensive belong to NYU Langone and two to Westchester Medical Center, so prices look like they are set across a hospital system rather than ward by ward.
 
 ## What to keep in mind
 
-- Only hospitals with enough cases in every condition can be compared across all five.
-- Agreement in charges does not have to mean agreement in costs; both are reported.
+- Only hospitals with at least 30 stays in both conditions of a pair are compared, so very small hospitals are left out.
+- Charges are list prices. A hospital that is consistently expensive in charges is not necessarily expensive for patients or insurers.
+- The data are observational. We describe which hospitals are consistently high; we do not explain why.
 
 Back to the [overview](index.html), or open the [dashboard](dashboard.html).

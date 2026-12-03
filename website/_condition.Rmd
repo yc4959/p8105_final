@@ -17,6 +17,42 @@ condition_facts =
   ) |>
   filter(condition == this_condition) |>
   mutate(across(c(discharges, hospitals, hospitals_30), as.integer))
+
+fmt = function(x, d = 1) sprintf(str_c("%.", d, "f"), x)
+dollar = scales::label_dollar(accuracy = 100)
+
+# Q1: hospital medians (q1_gaps.Rmd)
+medians =
+  read_hospital_medians() |>
+  filter(condition == this_condition, n_stays >= min_cases)
+
+typical_charge = median(medians$median_charges)
+typical_cost = median(medians$median_costs)
+charges_gap = quantile(medians$median_charges, 0.9) / quantile(medians$median_charges, 0.1)
+costs_gap = quantile(medians$median_costs, 0.9) / quantile(medians$median_costs, 0.1)
+top_hospital = medians |> slice_max(median_charges, n = 1)
+bottom_hospital = medians |> slice_min(median_charges, n = 1)
+
+# Q2: hospital scores before and after adjustment (q2_adjusted.Rmd)
+adjusted =
+  read_hospital_adjusted() |>
+  filter(condition == this_condition)
+
+p90_p10 = function(v) quantile(v, 0.9) / quantile(v, 0.1)
+before_gap = p90_p10(adjusted$charges_unadjusted)
+after_gap = p90_p10(adjusted$charges_adjusted)
+rank_kept = cor(adjusted$charges_unadjusted, adjusted$charges_adjusted, method = "spearman")
+moved_closer = mean(abs(log(adjusted$adjusted_ratio)) < abs(log(adjusted$unadjusted_ratio)))
+
+# Q3: rank correlation with the other four conditions (q3_consistency.Rmd)
+pairs =
+  read_csv(file.path(team_data, "q3_pairs.csv"), show_col_types = FALSE) |>
+  filter(first == this_condition | second == this_condition, measure == "Charges", model %in% c("Raw median", "M2")) |>
+  mutate(
+    other = if_else(first == this_condition, second, first),
+    other = fct_relevel(other, condition_levels),
+    model = factor(model, levels = c("Raw median", "M2"), labels = c("Hospital medians", "After adjustment"))
+  )
 ```
 
 <div class="page-head">
@@ -42,30 +78,75 @@ condition_facts =
 
 ## How far apart are hospitals?
 
-```{r condition_q1}
-placeholder_fig(str_c("Figure 1. Hospital ranking with bootstrap intervals\n", condition_facts$full_name))
+```{r condition_q1, fig.height = 5.5}
+medians |>
+  mutate(
+    facility_name = fct_reorder(facility_name, median_charges),
+    ratio = median_charges / typical_charge
+  ) |>
+  ggplot(aes(x = median_charges, y = facility_name)) +
+  geom_linerange(aes(xmin = charges_low, xmax = charges_high), color = site_rule) +
+  geom_point(aes(color = log2(ratio)), size = 1.4) +
+  geom_vline(xintercept = typical_charge, color = site_blue, linetype = "dotted") +
+  scale_x_log10(labels = scales::label_dollar()) +
+  scale_color_gradient2(low = site_low, mid = site_mid, high = site_high, guide = "none") +
+  labs(
+    x = "Median charge per stay (log scale)",
+    y = "Hospitals, lowest to highest",
+    caption = "Bars are 95% bootstrap intervals. Dotted line: the typical hospital."
+  ) +
+  theme_site() +
+  theme(axis.text.y = element_blank(), panel.grid.major.y = element_blank())
 ```
 
-Placeholder paragraph written by this condition's owner: the size of the gap and anything unusual about it. `r demo_badge`
+[Figure 1. Median charge per stay at each of the `r nrow(medians)` hospitals with 30 or more stays. SPARCS 2023.]{.fig-note}
+
+The typical hospital charges `r dollar(typical_charge)` per stay, against an estimated cost of `r dollar(typical_cost)`. A hospital at the 90th percentile charges `r fmt(charges_gap)` times as much as one at the 10th; for estimated costs the gap is `r fmt(costs_gap)` times. The highest median is at `r top_hospital$facility_name` (`r dollar(top_hospital$median_charges)`), the lowest at `r bottom_hospital$facility_name` (`r dollar(bottom_hospital$median_charges)`).
 
 ## After accounting for patients
 
-```{r condition_q2}
-placeholder_fig(str_c("Figure 2. Unadjusted vs. adjusted hospital differences\n", condition_facts$full_name))
+```{r condition_q2, fig.height = 4.8}
+adjusted |>
+  ggplot(aes(x = unadjusted_ratio, y = adjusted_ratio)) +
+  geom_abline(slope = 1, intercept = 0, color = site_rule) +
+  geom_hline(yintercept = 1, color = site_blue, linetype = "dotted") +
+  geom_vline(xintercept = 1, color = site_blue, linetype = "dotted") +
+  geom_point(aes(color = log2(adjusted_ratio)), alpha = 0.85, size = 1.6) +
+  scale_x_log10(labels = \(x) str_c(x, "×")) +
+  scale_y_log10(labels = \(x) str_c(x, "×")) +
+  scale_color_gradient2(low = site_low, mid = site_mid, high = site_high, guide = "none") +
+  labs(
+    x = "Before adjustment, relative to the typical hospital",
+    y = "After adjustment",
+    caption = "Grey line: no change. Points between the grey line and the dotted 1× line moved toward the typical hospital."
+  ) +
+  theme_site()
 ```
 
-Placeholder paragraph.
+[Figure 2. Each hospital's charge score relative to the typical hospital, before and after holding severity, age group and length of stay equal. SPARCS 2023.]{.fig-note}
+
+Before adjustment the 90th percentile hospital charges `r fmt(before_gap)` times as much as the 10th; after adjustment the gap is `r fmt(after_gap)` times, `r fmt(100 * (before_gap - after_gap) / before_gap, 0)`% narrower. `r fmt(100 * moved_closer, 0)`% of hospitals move closer to the typical hospital, but the order barely changes (rank correlation `r fmt(rank_kept, 2)` between the two scores): expensive hospitals stay expensive once patients are held equal.
 
 ## Compared with the other conditions
 
-```{r condition_q3}
-placeholder_fig(str_c("Figure 3. Where this condition's ranking agrees\nand disagrees with the others"))
+```{r condition_q3, fig.height = 3.4}
+pairs |>
+  ggplot(aes(x = rho, y = fct_rev(other), color = model)) +
+  geom_linerange(aes(xmin = low, xmax = high), position = position_dodge(width = 0.5)) +
+  geom_point(size = 2.4, position = position_dodge(width = 0.5)) +
+  scale_color_manual(values = c("Hospital medians" = site_mid, "After adjustment" = site_high)) +
+  scale_x_continuous(limits = c(0.9, 1)) +
+  labs(x = "Spearman correlation of hospital charges (95% bootstrap interval)", y = NULL, color = NULL) +
+  theme_site() +
+  theme(legend.position = "bottom")
 ```
 
-Placeholder paragraph.
+[Figure 3. How closely hospitals' charge rankings for `r str_to_lower(condition_facts$full_name)` match their rankings for each other condition. Hospitals with 30 or more stays in both. SPARCS 2023.]{.fig-note}
 
-## Notes for this condition
+A hospital's charges for `r str_to_lower(condition_facts$full_name)` predict its charges for the other conditions almost perfectly: rank correlations run from `r fmt(min(pairs$rho), 2)` to `r fmt(max(pairs$rho), 2)`. With rankings shuffled at random, the correlation would stay between about −0.2 and 0.2. Expensive hospitals are expensive across the board.
 
-Placeholder: coding quirks, patient mix, anything a reader should know before comparing hospitals.
+## Look up a hospital
+
+Every hospital's figures for this condition are in the [dashboard](dashboard.html): the ranking with intervals, the map, and a cost estimator for a typical patient.
 
 [All findings for Question 1](findings_q1.html) · [Question 2](findings_q2.html) · [Question 3](findings_q3.html)

@@ -468,43 +468,228 @@ agree.
 </p>
 </div>
 <div class="takeaway">
-<p><span class="k">Key finding <span
-class="demo-badge">Draft</span></span> Placeholder: one sentence on how
-strongly hospital rankings agree across conditions.</p>
+<p><span class="k">Key finding</span> Yes. Hospital rankings by charges
+are almost the same for every pair of conditions: Spearman correlations
+of 0.94 to 0.97, where shuffled rankings would give about 0. Being
+expensive is a property of the hospital, not of the condition.</p>
 </div>
 <div id="approach" class="section level2">
 <h2>Approach</h2>
-<p>Placeholder text. Rank correlations for each pair of conditions,
-using only hospitals with at least 30 stays in both; the number of
-hospitals in each pair is reported.</p>
+<p>For every pair of conditions we take the hospitals with at least 30
+eligible stays in both (125 to 155 hospitals per pair) and compute the
+Spearman rank correlation of their charges. The 95% interval comes from
+1,000 bootstrap samples of hospitals; as a baseline, the same
+correlation is computed 1,000 times with one ranking shuffled at random.
+We repeat this for estimated costs and for the charge-to-cost ratio, and
+with three hospital scores: the hospital median from <a
+href="findings_q1.html">Question 1</a>, and the scores before and after
+adjusting for patients from <a href="findings_q2.html">Question
+2</a>.</p>
 </div>
 <div id="do-the-rankings-agree" class="section level2">
 <h2>Do the rankings agree?</h2>
-<pre class="r"><code>placeholder_fig(&quot;Figure 1. Spearman correlation between conditions\nbefore and after adjustment, with bootstrap intervals&quot;)</code></pre>
-<p><img src="findings_q3_files/figure-html/correlation_placeholder-1.png" alt="" width="1200" /></p>
-<p>Placeholder text.</p>
+<pre class="r"><code>pairs |&gt;
+  filter(measure == &quot;Charges&quot;, model != &quot;Before adjustment&quot;) |&gt;
+  mutate(pair = fct_reorder(pair, rho)) |&gt;
+  ggplot(aes(x = rho, y = pair, color = model)) +
+  geom_linerange(aes(xmin = low, xmax = high), position = position_dodge(width = 0.55)) +
+  geom_point(size = 2.2, position = position_dodge(width = 0.55)) +
+  scale_color_manual(values = c(&quot;Hospital medians&quot; = site_mid, &quot;After adjustment&quot; = site_high)) +
+  scale_x_continuous(limits = c(0.9, 1)) +
+  labs(x = &quot;Spearman correlation of hospital charges (95% bootstrap interval)&quot;, y = NULL, color = NULL) +
+  theme_site() +
+  theme(legend.position = &quot;bottom&quot;)</code></pre>
+<p><img src="findings_q3_files/figure-html/correlation-1.png" alt="" width="1200" /></p>
+<p><span class="fig-note">Figure 1. Rank correlation of hospital charges
+for each pair of conditions. With shuffled rankings the correlation
+stays between -0.17 and 0.18. SPARCS 2023.</span></p>
+<p>Every pair agrees closely, and adjusting for severity, age group and
+length of stay makes the agreement stronger, not weaker (0.97 to 0.99).
+So the agreement is not because some hospitals simply treat sicker
+patients in every condition.</p>
+<pre class="r"><code>pairs |&gt;
+  group_by(Measure = measure, model) |&gt;
+  summarize(range = str_c(fmt(min(rho)), &quot; to &quot;, fmt(max(rho))), .groups = &quot;drop&quot;) |&gt;
+  pivot_wider(names_from = model, values_from = range) |&gt;
+  knitr::kable(align = &quot;lccc&quot;)</code></pre>
+<table>
+<colgroup>
+<col width="27%" />
+<col width="23%" />
+<col width="25%" />
+<col width="23%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Measure</th>
+<th align="center">Hospital medians</th>
+<th align="center">Before adjustment</th>
+<th align="center">After adjustment</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Charges</td>
+<td align="center">0.94 to 0.97</td>
+<td align="center">0.95 to 0.98</td>
+<td align="center">0.97 to 0.99</td>
+</tr>
+<tr class="even">
+<td align="left">Estimated costs</td>
+<td align="center">0.82 to 0.94</td>
+<td align="center">0.86 to 0.95</td>
+<td align="center">0.92 to 0.98</td>
+</tr>
+<tr class="odd">
+<td align="left">Charge-to-cost ratio</td>
+<td align="center">0.93 to 0.98</td>
+<td align="center">0.94 to 0.99</td>
+<td align="center">0.94 to 0.99</td>
+</tr>
+</tbody>
+</table>
+<p><span class="fig-note">Table 1. Lowest and highest Spearman
+correlation across the ten pairs of conditions, by measure and hospital
+score.</span></p>
+<p>Estimated costs agree a little less than charges (0.82 to 0.94 for
+hospital medians), and the charge-to-cost ratio agrees about as well as
+charges. The pricing decision, more than the resources used, is what a
+hospital carries from one condition to the next.</p>
 </div>
 <div id="hospital-by-condition" class="section level2">
 <h2>Hospital by condition</h2>
-<pre class="r"><code>placeholder_fig(&quot;Figure 2. Heatmap of hospitals × conditions\ngrey cells where a hospital has too few cases&quot;)</code></pre>
-<p><img src="findings_q3_files/figure-html/heatmap_placeholder-1.png" alt="" width="1200" /></p>
-<p>Placeholder text. An interactive version is in the <a
-href="dashboard.html">dashboard</a>.</p>
+<pre class="r"><code>read_hospital_medians() |&gt;
+  filter(n_stays &gt;= min_cases, hosp_id %in% complete_hospitals$hosp_id) |&gt;
+  group_by(condition) |&gt;
+  mutate(pct = 100 * percent_rank(median_charges)) |&gt;
+  ungroup() |&gt;
+  left_join(complete_hospitals |&gt; select(hosp_id, raw_charge_pct), by = &quot;hosp_id&quot;) |&gt;
+  mutate(hospital = fct_reorder(factor(hosp_id), raw_charge_pct)) |&gt;
+  ggplot(aes(x = condition, y = hospital, fill = pct)) +
+  geom_tile(color = &quot;white&quot;, linewidth = 0.15) +
+  scale_fill_gradientn(colours = c(site_low, site_mid, site_high), limits = c(0, 100)) +
+  labs(x = NULL, y = &quot;Hospitals, lowest to highest average percentile&quot;, fill = &quot;Charge\npercentile&quot;) +
+  theme_site() +
+  theme(axis.text.y = element_blank(), panel.grid = element_blank())</code></pre>
+<p><img src="findings_q3_files/figure-html/heatmap-1.png" alt="" width="1200" /></p>
+<p><span class="fig-note">Figure 2. Each hospital’s charge percentile
+within each condition, for the 125 hospitals with at least 30 stays in
+all five. SPARCS 2023.</span></p>
+<p>Rows are almost a single colour from left to right: a hospital that
+is dark for one condition is dark for all of them. An interactive
+version is in the <a href="dashboard.html">dashboard</a>.</p>
 </div>
 <div id="consistently-high-consistently-low" class="section level2">
 <h2>Consistently high, consistently low</h2>
-<pre class="r"><code>placeholder_fig(&quot;Table 1. The ten most and ten least expensive hospitals\nacross all five conditions&quot;)</code></pre>
-<p><img src="findings_q3_files/figure-html/top_bottom_placeholder-1.png" alt="" width="1200" /></p>
-<p>Placeholder text, including the comparison with a shuffled
-baseline.</p>
+<pre class="r"><code>high = complete_hospitals |&gt; arrange(desc(raw_charge_pct), hosp_id) |&gt; slice_head(n = 10)
+low = complete_hospitals |&gt; arrange(raw_charge_pct, hosp_id) |&gt; slice_head(n = 10)
+
+tibble(
+  `Highest charges` = high$facility_name,
+  `Average percentile` = high$raw_charge_pct,
+  `Lowest charges` = low$facility_name,
+  ` Average percentile` = low$raw_charge_pct
+) |&gt;
+  knitr::kable(digits = 1)</code></pre>
+<table>
+<colgroup>
+<col width="43%" />
+<col width="11%" />
+<col width="32%" />
+<col width="12%" />
+</colgroup>
+<thead>
+<tr class="header">
+<th align="left">Highest charges</th>
+<th align="right">Average percentile</th>
+<th align="left">Lowest charges</th>
+<th align="right">Average percentile</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td align="left">Westchester Medical Center</td>
+<td align="right">99.6</td>
+<td align="left">F.F. Thompson Hospital</td>
+<td align="right">4.5</td>
+</tr>
+<tr class="even">
+<td align="left">NYU Langone Hospital-Long Island</td>
+<td align="right">98.1</td>
+<td align="left">Olean General Hospital</td>
+<td align="right">6.9</td>
+</tr>
+<tr class="odd">
+<td align="left">Mid-Hudson Valley Division of Westchester Medical
+Center</td>
+<td align="right">97.7</td>
+<td align="left">UPMC Chautauqua at WCA</td>
+<td align="right">7.3</td>
+</tr>
+<tr class="even">
+<td align="left">NewYork-Presbyterian Brooklyn Methodist Hospital</td>
+<td align="right">96.4</td>
+<td align="left">Mount St. Mary’s Hospital and Health Center</td>
+<td align="right">8.1</td>
+</tr>
+<tr class="odd">
+<td align="left">Long Island Community Hospital at NYU Langone
+Health</td>
+<td align="right">95.9</td>
+<td align="left">Geneva General Hospital</td>
+<td align="right">8.8</td>
+</tr>
+<tr class="even">
+<td align="left">NYU Langone Hospital-Brooklyn</td>
+<td align="right">94.2</td>
+<td align="left">United Memorial Medical Center North Street Campus</td>
+<td align="right">10.0</td>
+</tr>
+<tr class="odd">
+<td align="left">North Shore University Hospital</td>
+<td align="right">92.9</td>
+<td align="left">Highland Hospital</td>
+<td align="right">13.3</td>
+</tr>
+<tr class="even">
+<td align="left">New York-Presbyterian Hospital - New York Weill Cornell
+Center</td>
+<td align="right">92.5</td>
+<td align="left">The Unity Hospital of Rochester</td>
+<td align="right">13.5</td>
+</tr>
+<tr class="odd">
+<td align="left">Montefiore Med Center - Jack D Weiler Hosp of A
+Einstein College Div</td>
+<td align="right">91.5</td>
+<td align="left">Flushing Hospital Medical Center</td>
+<td align="right">14.2</td>
+</tr>
+<tr class="even">
+<td align="left">NYU Langone Hospitals</td>
+<td align="right">90.8</td>
+<td align="left">Kenmore Mercy Hospital</td>
+<td align="right">15.5</td>
+</tr>
+</tbody>
+</table>
+<p><span class="fig-note">Table 2. The ten hospitals with the highest
+and lowest average charge percentile across the five conditions; each
+condition counts equally.</span></p>
+<p>5 of the ten most expensive hospitals are in New York City, against 1
+of the ten least expensive. 4 of the ten most expensive belong to NYU
+Langone and two to Westchester Medical Center, so prices look like they
+are set across a hospital system rather than ward by ward.</p>
 </div>
 <div id="what-to-keep-in-mind" class="section level2">
 <h2>What to keep in mind</h2>
 <ul>
-<li>Only hospitals with enough cases in every condition can be compared
-across all five.</li>
-<li>Agreement in charges does not have to mean agreement in costs; both
-are reported.</li>
+<li>Only hospitals with at least 30 stays in both conditions of a pair
+are compared, so very small hospitals are left out.</li>
+<li>Charges are list prices. A hospital that is consistently expensive
+in charges is not necessarily expensive for patients or insurers.</li>
+<li>The data are observational. We describe which hospitals are
+consistently high; we do not explain why.</li>
 </ul>
 <p>Back to the <a href="index.html">overview</a>, or open the <a
 href="dashboard.html">dashboard</a>.</p>

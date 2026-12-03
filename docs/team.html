@@ -379,7 +379,6 @@ Five students in P8105 Data Science I at the Columbia Mailman School of
 Public Health, Fall 2026.
 </p>
 </div>
-<!-- TODO (team): confirm who owns which module and condition -->
 <div class="people">
 <div class="person">
 <div class="name">
@@ -389,18 +388,8 @@ Yimeng Cao
 yc4959
 </div>
 <div class="role">
-Data pipeline, exploratory analysis, map · Heart failure
-</div>
-</div>
-<div class="person">
-<div class="name">
-Zeheng Wei
-</div>
-<div class="uni">
-zw3268
-</div>
-<div class="role">
-Role to be confirmed
+Data download and cleaning, analysis rules, exploratory analysis, map,
+quality checks · Heart failure
 </div>
 </div>
 <div class="person">
@@ -411,18 +400,7 @@ Yichuan Ma
 ym3197
 </div>
 <div class="role">
-Role to be confirmed
-</div>
-</div>
-<div class="person">
-<div class="name">
-Jiaxuan Su
-</div>
-<div class="uni">
-js7161
-</div>
-<div class="role">
-Role to be confirmed
+Q1: how far apart hospitals are · Major respiratory infections
 </div>
 </div>
 <div class="person">
@@ -433,15 +411,42 @@ Yulin Zhu
 yz5458
 </div>
 <div class="role">
-Role to be confirmed
+Q2: differences after accounting for patients · Ischemic stroke
+</div>
+</div>
+<div class="person">
+<div class="name">
+Jiaxuan Su
+</div>
+<div class="uni">
+js7161
+</div>
+<div class="role">
+Q3: consistency across conditions, cost estimator · Kidney and urinary
+tract infections
+</div>
+</div>
+<div class="person">
+<div class="name">
+Zeheng Wei
+</div>
+<div class="uni">
+zw3268
+</div>
+<div class="role">
+Website, dashboard, screencast
 </div>
 </div>
 </div>
 <div id="how-we-worked" class="section level2">
 <h2>How we worked</h2>
-<p>Placeholder. One shared repository; each person owns one analysis
-module and one condition; shared functions are reused for all five
-conditions.</p>
+<p>One shared repository. The data are downloaded and cleaned once, in a
+single file every analysis reads, and three rules (cost floor, minimum
+hospital size, keeping charges below costs) are applied everywhere. Each
+person owns one analysis and writes its results to a file in
+<code>data/</code>; the website and the report only read those files, so
+every number on the site comes from the analysis code. Each member also
+wrote the report section for their own analysis.</p>
 </div>
 <div id="timeline" class="section level2">
 <h2>Timeline</h2>
@@ -484,13 +489,15 @@ conditions.</p>
 </tbody>
 </table>
 </div>
-<div id="code-and-contact" class="section level2">
-<h2>Code and contact</h2>
+<div id="code" class="section level2">
+<h2>Code</h2>
 <p>
 <a class="btn-bill" href="https://github.com/yc4959/p8105_final">Code on
 GitHub</a>
 </p>
-<p>Placeholder: link to the proposal and a contact address.</p>
+<p>The <a
+href="https://github.com/yc4959/p8105_final/blob/main/Proposal.md">project
+proposal</a> describes the plan we started from.</p>
 </div>
 
 <div class="site-footer">
