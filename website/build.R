@@ -35,7 +35,20 @@ for (page in setdiff(list.files("../docs", pattern = "\\.html$", full.names = TR
 navbar_file = tempfile(fileext = ".html")
 file.copy(rmarkdown:::navbar_html(yaml::read_yaml("_site.yml")$navbar), navbar_file)  # [not in class]
 style_file = tempfile(fileext = ".html")
-writeLines(paste0('<link rel="stylesheet" href="styles.css?v=', stamp("styles.css"), '">'), style_file)
+writeLines(c(
+  paste0('<link rel="stylesheet" href="styles.css?v=', stamp("styles.css"), '">'),
+  # Same as the site pages: leave room for the fixed navigation bar at the top.
+  '<script>',
+  '$(document).ready(function () {',
+  '  var navHeight = $(".navbar").first().height() + 15;',
+  '  var pt = "padding-top: " + navHeight + "px; ", mt = "margin-top: -" + navHeight + "px; ", css = "";',
+  '  for (var i = 1; i <= 6; i++) css += ".section h" + i + "{ " + pt + mt + "}\\n";',
+  '  var style = document.createElement("style");',
+  '  style.innerHTML = "body {" + pt + "padding-bottom: 40px; }\\n" + css;',
+  '  document.head.appendChild(style);',
+  '});',
+  '</script>'
+), style_file)
 footer_file = tempfile(fileext = ".html")
 writeLines(gsub('src="js/site\\.js(\\?v=[0-9a-z]+)?"', paste0('src="js/site.js?v=', stamp("js/site.js"), '"'), readLines("footer.html")), footer_file)
 
