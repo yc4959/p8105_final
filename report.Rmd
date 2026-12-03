@@ -106,3 +106,44 @@ These are the three questions from our proposal, and how they changed:
 
 Also, our proposal says "other pneumonia" in question 3. That was a mistake. We used kidney and urinary tract infections instead, so each condition is from a different body system.
 
+# Data
+
+## Where the data come from
+
+We used the [Hospital Inpatient Discharges (SPARCS De-Identified): 2023](https://health.data.ny.gov/d/46xm-urtu) data from the New York State Department of Health. Each row is one hospital stay. It has the hospital, diagnosis group (APR-DRG), severity, age group, payer, length of stay, total charges and total costs. Charges are what the hospital bills. Costs are the state's estimate of what the stay cost the hospital. Neither one is what patients actually paid. We also used [Health Facility General Information](https://health.data.ny.gov/d/vn5v-hh5r) to get each hospital's ownership and location.
+
+To pick conditions, we looked at the ten most common diagnosis groups and took one per body system: heart failure, major respiratory infections, stroke, sepsis, and kidney and urinary tract infections. We skipped childbirth, newborns and psychiatric stays since they are pretty different from regular medical stays. One thing we found later is that about two-thirds of the respiratory group is COVID-19.
+
+The full file has about 2.1 million rows, which was too much to download every time. So we filtered in the API request and only downloaded our five conditions:
+
+```
+"$where" = "apr_drg_description in('HEART FAILURE', 'SEPTICEMIA AND DISSEMINATED INFECTIONS', ...)"
+"$limit" = "300000"
+```
+
+That gave us 282,628 rows (see `data_check.md`).
+
+## Cleaning and joining
+
+We read everything in as character first because some columns wouldn't parse. Charges and costs had commas in them, so we used `parse_number()`. Length of stay has a "120 +" category for very long stays; we changed it to 120 and kept a flag (`r n_top_coded` stays). We dropped 184 stays with no hospital ID, since the state hides these for privacy. We also ordered severity and age group, and combined the 9 payer types into 4.
+
+Joining the hospital info was harder than we expected. Nothing matched at first, because SPARCS hospital IDs have leading zeros ("000541") and the facility file doesn't ("541"). Turning both into numbers fixed it. Six hospitals still aren't in the facility file (one of them, Mount Sinai Beth Israel, closed in 2024), and two others have no coordinates. We kept them in the analysis but they can't be shown on the map.
+
+Before splitting up the analysis, we agreed on some rules so everyone's numbers would match:
+
+- Drop the `r n_low_cost` stays with costs under $500, since these don't look like real stays.
+- For rankings and models, only use hospitals with at least 30 stays for that condition. This still keeps `r min(hosp_30$n)` to `r max(hosp_30$n)` hospitals per condition and `r round(100 * share_kept_30, 1)`% of stays.
+- Keep the `r format(n_below, big.mark = ",")` stays where charges are lower than costs. We were worried these were errors, but most come from one hospital, BronxCare, where `r round(100 * bronx$share_below)`% of its `r format(bronx$stays, big.mark = ",")` stays are like this. It looks like that's just how they price things.
+- Keep the `r format(n_kids, big.mark = ",")` stays for children, since age group is in our models anyway.
+
+## Files used in the analysis
+
+After cleaning we have **`r format(nrow(sparcs_clean), big.mark = ",")`** stays at **`r n_distinct(sparcs_clean$hosp_id)`** hospitals. Each analysis saves a file that the next one reads:
+
+| File | What's in it | Made by |
+| --- | --- | --- |
+| `sparcs_clean.csv` | One row per stay | `data_pipeline.Rmd` |
+| `hospital_medians.csv` | One row per hospital and condition: medians, bootstrap intervals, funnel limits, markup | `q1_gaps.Rmd` |
+| `estimator_grid.csv` | Predicted charges for a typical patient at each hospital | `estimator.Rmd` |
+
+The variables we use most are `condition`, `severity`, `age_group`, `payer`, `los` (days), `charges`, `costs`, and for each hospital, `ownership` and `hospital_service_area`.
