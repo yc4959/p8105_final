@@ -16,7 +16,7 @@ This project looks at how much New York hospitals differ in what they charge for
 
 ## Project Website
 
-**Website URL:** TBD
+**Website URL:** https://yc4959.github.io/p8105_final/
 
 **GitHub Repository:** https://github.com/yc4959/p8105_final
 
@@ -44,8 +44,8 @@ p8105_final/
 ├── q2_adjusted.Rmd         # Q2: differences after accounting for patients
 ├── q3_consistency.Rmd      # Q3: consistency across conditions
 ├── estimator.Rmd           # Charge estimator
-├── map.Rmd                 # Hospital map
 ├── report.Rmd              # Full report
+├── run_all.R               # Re-runs everything
 ├── website/                # Website source files (see website/README.md)
 ├── docs/                   # Built website, published with GitHub Pages
 └── data/
@@ -72,20 +72,25 @@ Details are in `analysis_rules.md`.
 ## Reproducing the Analysis
 
 1. Clone the repository and open `p8105_final.Rproj` in RStudio.
-2. The cleaned data `data/sparcs_clean.csv` is already included. To download and clean it again, knit `data_pipeline.Rmd`.
-3. Knit the analysis files in this order (each one saves a file the next ones use):
+2. Install the packages:
 
-```
-q1_gaps.Rmd -> q2_adjusted.Rmd -> estimator.Rmd -> q3_consistency.Rmd -> map.Rmd
-```
+   ```r
+   install.packages(c("tidyverse", "rmarkdown", "knitr", "httr", "modelr", "broom",
+                      "plotly", "patchwork", "ggridges", "viridis", "janitor", "scales",
+                      "leaflet", "flexdashboard", "jsonlite", "yaml"))
+   ```
 
-4. Build the website: open `website/` as the working directory and run
+3. Run everything (analyses, report and website). This takes about 10 minutes:
 
-```r
-source("build.R")
-```
+   ```r
+   source("run_all.R")
+   ```
 
-The site is written to `docs/`.
+The cleaned data are already in `data/`. To download them again, uncomment the first lines of `run_all.R`.
+
+If you'd rather go one file at a time, knit them in this order:
+`eda.Rmd` → `q1_gaps.Rmd` → `q2_adjusted.Rmd` → `q3_consistency.Rmd` → `estimator.Rmd` → `report.Rmd`,
+then run `source("build.R")` inside `website/`.
 
 ## Notes
 

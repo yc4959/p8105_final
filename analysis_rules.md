@@ -79,14 +79,14 @@ tibble(cutoff = c(10, 20, 30, 50)) |>
 ```
 
     ## # A tibble: 5 × 9
-    ##   condition        n_hosp_10 n_hosp_20 n_hosp_30 n_hosp_50 n_stays_10 n_stays_20
-    ##   <fct>                <int>     <int>     <int>     <int>      <int>      <int>
-    ## 1 Heart failure          173       163       159       155      59582      59433
-    ## 2 Respiratory inf…       174       162       156       145      34939      34761
-    ## 3 Stroke                 147       135       126       115      26423      26264
-    ## 4 Sepsis                 172       167       164       156     130975     130906
-    ## 5 Kidney/UTI             170       159       148       134      30148      29999
-    ## # ℹ 2 more variables: n_stays_30 <int>, n_stays_50 <int>
+    ##   condition    n_hosp_10 n_hosp_20 n_hosp_30 n_hosp_50 n_stays_10 n_stays_20 n_stays_30
+    ##   <fct>            <int>     <int>     <int>     <int>      <int>      <int>      <int>
+    ## 1 Heart failu…       173       163       159       155      59582      59433      59334
+    ## 2 Respiratory…       174       162       156       145      34939      34761      34605
+    ## 3 Stroke             147       135       126       115      26423      26264      26048
+    ## 4 Sepsis             172       167       164       156     130975     130906     130837
+    ## 5 Kidney/UTI         170       159       148       134      30148      29999      29743
+    ## # ℹ 1 more variable: n_stays_50 <int>
 
 ## Unusually low costs
 
@@ -138,18 +138,18 @@ sparcs_clean |>
 ```
 
     ## # A tibble: 10 × 2
-    ##    facility_name                                                               n
-    ##    <chr>                                                                   <int>
-    ##  1 BronxCare Hospital Center                                                2769
-    ##  2 St. Joseph's Hospital Health Center                                       111
-    ##  3 UPMC Chautauqua at WCA                                                     94
-    ##  4 Mount St. Mary's Hospital and Health Center                                86
-    ##  5 The University of Vermont Health Network - Elizabethtown Community Hos…    56
-    ##  6 Huntington Hospital                                                        49
-    ##  7 Carthage Area Hospital Inc                                                 37
-    ##  8 O'Connor Hospital                                                          37
-    ##  9 Wyoming County Community Hospital                                          33
-    ## 10 Cobleskill Regional Hospital                                               31
+    ##    facility_name                                                                   n
+    ##    <chr>                                                                       <int>
+    ##  1 BronxCare Hospital Center                                                    2769
+    ##  2 St. Joseph's Hospital Health Center                                           111
+    ##  3 UPMC Chautauqua at WCA                                                         94
+    ##  4 Mount St. Mary's Hospital and Health Center                                    86
+    ##  5 The University of Vermont Health Network - Elizabethtown Community Hospital    56
+    ##  6 Huntington Hospital                                                            49
+    ##  7 Carthage Area Hospital Inc                                                     37
+    ##  8 O'Connor Hospital                                                              37
+    ##  9 Wyoming County Community Hospital                                              33
+    ## 10 Cobleskill Regional Hospital                                                   31
 
 ``` r
 # share of BronxCare stays where charges < costs

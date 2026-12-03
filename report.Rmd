@@ -146,7 +146,11 @@ After cleaning we have **`r format(nrow(sparcs_clean), big.mark = ",")`** stays 
 | `hospital_medians.csv` | One row per hospital and condition: medians, bootstrap intervals, funnel limits, markup | `q1_gaps.Rmd` |
 | `hospital_adjusted.csv` | One row per hospital and condition: scores before and after adjustment | `q2_adjusted.Rmd` |
 | `q2_cv_summary.csv` | Cross-validation RMSE for each model | `q2_adjusted.Rmd` |
+| `q3_pairs.csv` | Correlations for each pair of conditions, with bootstrap and shuffled ranges | `q3_consistency.Rmd` |
+| `hospital_consistency.csv` | One row per hospital: average percentile across conditions | `q3_consistency.Rmd` |
 | `estimator_grid.csv` | Predicted charges for a typical patient at each hospital | `estimator.Rmd` |
+
+To rerun everything, including this report and the website, run `source("run_all.R")` from the main folder (see the README).
 
 The variables we use most are `condition`, `severity`, `age_group`, `payer`, `los` (days), `charges`, `costs`, and for each hospital, `ownership` and `hospital_service_area`.
 
