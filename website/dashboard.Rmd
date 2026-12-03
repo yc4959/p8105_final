@@ -106,11 +106,18 @@ funnel_plot = function(condition_name) {
   plot_ly() |>
     add_lines(data = limits, x = ~n_stays, y = ~funnel_upper, line = list(color = site_muted, dash = "dot", width = 1), name = "Expected range", hoverinfo = "skip") |>
     add_lines(data = limits, x = ~n_stays, y = ~funnel_lower, line = list(color = site_muted, dash = "dot", width = 1), showlegend = FALSE, hoverinfo = "skip") |>
+    # one trace per group, so each group keeps its colour even when another group is empty
     add_markers(
-      data = plot_data, x = ~n_stays, y = ~median_charges, color = ~funnel,
-      colors = c("Above" = site_high, "Within" = "#AEB8C2", "Below" = site_teal),
-      marker = list(size = 7, opacity = 0.85),
-      text = ~hover, hoverinfo = "text"
+      data = filter(plot_data, funnel == "Above"), x = ~n_stays, y = ~median_charges, name = "Above",
+      marker = list(size = 7, opacity = 0.85, color = site_high), text = ~hover, hoverinfo = "text"
+    ) |>
+    add_markers(
+      data = filter(plot_data, funnel == "Within"), x = ~n_stays, y = ~median_charges, name = "Within",
+      marker = list(size = 7, opacity = 0.85, color = "#AEB8C2"), text = ~hover, hoverinfo = "text"
+    ) |>
+    add_markers(
+      data = filter(plot_data, funnel == "Below"), x = ~n_stays, y = ~median_charges, name = "Below",
+      marker = list(size = 7, opacity = 0.85, color = site_teal), text = ~hover, hoverinfo = "text"
     ) |>
     site_layout(
       xaxis = list(title = "Number of stays (log scale)", type = "log", gridcolor = site_rule),

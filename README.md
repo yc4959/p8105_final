@@ -52,7 +52,10 @@ p8105_final/
     ├── sparcs_clean.csv           # Cleaned stays (made by data_pipeline.Rmd)
     ├── hospital_medians.csv       # Q1 output
     ├── hospital_adjusted.csv      # Q2 output
+    ├── q2_coefficients.csv        # Q2 output (patient variables)
+    ├── q2_cv_summary.csv          # Q2 output (cross-validation)
     ├── hospital_consistency.csv   # Q3 output
+    ├── q3_pairs.csv               # Q3 output (pairwise correlations)
     └── estimator_grid.csv         # Estimator output
 ```
 
@@ -80,7 +83,7 @@ Details are in `analysis_rules.md`.
                       "leaflet", "flexdashboard", "jsonlite", "yaml"))
    ```
 
-3. Run everything (analyses, report and website). This takes about 10 minutes:
+3. Run everything (analyses, report and website). This takes about 15-20 minutes:
 
    ```r
    source("run_all.R")
