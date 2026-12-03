@@ -570,9 +570,40 @@ respiratory infection.</p>
 </div>
 <div id="what-the-patient-variables-do" class="section level2">
 <h2>What the patient variables do</h2>
-<pre class="r"><code>placeholder_fig(&quot;Figure 2. Coefficients for severity, age group\nand length of stay, by condition&quot;)</code></pre>
-<p><img src="findings_q2_files/figure-html/coefficients_placeholder-1.png" alt="" width="1200" /></p>
-<p>Placeholder text.</p>
+<pre class="r"><code>term_labels = c(
+  &quot;severityModerate&quot; = &quot;Severity: moderate&quot;,
+  &quot;severityMajor&quot; = &quot;Severity: major&quot;,
+  &quot;severityExtreme&quot; = &quot;Severity: extreme&quot;,
+  &quot;age_group18 to 29&quot; = &quot;Age 18 to 29&quot;,
+  &quot;age_group30 to 49&quot; = &quot;Age 30 to 49&quot;,
+  &quot;age_group50 to 69&quot; = &quot;Age 50 to 69&quot;,
+  &quot;age_group70 or Older&quot; = &quot;Age 70 or older&quot;
+)
+
+q2_coefficients |&gt;
+  filter(outcome == &quot;charges&quot;, term %in% names(term_labels)) |&gt;
+  mutate(term = factor(term_labels[term], levels = rev(term_labels))) |&gt;
+  ggplot(aes(x = pct_estimate, y = term, color = condition)) +
+  geom_vline(xintercept = 0, color = site_rule) +
+  geom_linerange(aes(xmin = pct_conf_low, xmax = pct_conf_high), position = position_dodge(width = 0.7)) +
+  geom_point(size = 1.8, position = position_dodge(width = 0.7)) +
+  scale_color_manual(values = c(site_low, site_mid, site_teal, site_blue, site_high)) +
+  scale_x_continuous(labels = \(x) str_c(x, &quot;%&quot;)) +
+  labs(x = &quot;Difference in charges, holding the hospital and the other variables fixed (95% CI)&quot;, y = NULL, color = NULL) +
+  theme_site() +
+  theme(legend.position = &quot;bottom&quot;)</code></pre>
+<p><img src="findings_q2_files/figure-html/coefficients-1.png" alt="" width="1200" /></p>
+<p><span class="fig-note">Figure 2. Patient variables in the full model
+(hospital + patients). Severity is compared with minor severity, age
+groups with ages 0 to 17. SPARCS 2023.</span></p>
+<p>Length of stay matters most. Each of the first six days adds 22% to
+27% to the charge; after the sixth day each extra day adds only 4% to
+5%. Extreme severity adds 32% to 60% compared with minor severity. Age
+works in different directions: compared with patients under 18, adults
+are charged more for respiratory infections, sepsis and kidney/UTI, but
+less for stroke and heart failure. For estimated costs, severity and
+length of stay work much the same way, but the age differences are
+smaller.</p>
 </div>
 <div id="does-knowing-the-hospital-improve-prediction"
 class="section level2">
@@ -601,10 +632,35 @@ long they stayed.</p>
 </div>
 <div id="public-and-nonprofit-hospitals" class="section level2">
 <h2>Public and nonprofit hospitals</h2>
-<pre class="r"><code>placeholder_fig(&quot;Figure 4. Adjusted differences by ownership\nwithin each region&quot;)</code></pre>
-<p><img src="findings_q2_files/figure-html/ownership_placeholder-1.png" alt="" width="1200" /></p>
-<p>Placeholder text. This question was added during the project; the
-report explains why.</p>
+<pre class="r"><code>ownership_summary =
+  hospital_adjusted |&gt;
+  filter(!is.na(ownership)) |&gt;
+  group_by(region, ownership, condition) |&gt;
+  summarize(hospitals = n(), adjusted_ratio = median(adjusted_ratio), .groups = &quot;drop&quot;)
+
+ownership_summary |&gt;
+  mutate(region = if_else(region == &quot;NYC&quot;, &quot;New York City&quot;, &quot;Rest of the state&quot;)) |&gt;
+  ggplot(aes(x = adjusted_ratio, y = fct_rev(condition), color = ownership, shape = ownership)) +
+  geom_vline(xintercept = 1, color = site_blue, linetype = &quot;dotted&quot;) +
+  geom_point(size = 2.6) +
+  facet_wrap(~ region) +
+  scale_color_manual(values = c(&quot;Nonprofit&quot; = site_mid, &quot;Public&quot; = site_high)) +
+  scale_x_log10(breaks = c(0.7, 1, 1.5, 2), labels = \(x) str_c(x, &quot;×&quot;)) +
+  labs(x = &quot;Median adjusted charge, relative to the typical hospital (log scale)&quot;, y = NULL, color = NULL, shape = NULL) +
+  theme_site() +
+  theme(legend.position = &quot;bottom&quot;)</code></pre>
+<p><img src="findings_q2_files/figure-html/ownership-1.png" alt="" width="1200" /></p>
+<p><span class="fig-note">Figure 4. Median adjusted charge score by
+ownership, within New York City and the rest of the state. Hospitals
+with a known ownership type; there are no for-profit hospitals in the
+data. SPARCS 2023.</span></p>
+<p>“Public” does not mean the same thing across the state. In New York
+City the 12 public hospitals, mostly the city’s own system, charge about
+the typical hospital (median 1.03×) while nonprofits charge much more
+(1.74×). In the rest of the state the order flips: the 16 public
+hospitals, mostly county and state university medical centres, charge
+1.79×, and nonprofits 0.76×. Ownership on its own says little; it has to
+be read together with region.</p>
 </div>
 <div id="what-to-keep-in-mind" class="section level2">
 <h2>What to keep in mind</h2>

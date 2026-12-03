@@ -17,6 +17,12 @@ source("R/site_helpers.R")
 # Q2 output (q2_adjusted.Rmd in the main repository)
 hospital_adjusted = read_hospital_adjusted()
 q2_cv = read_q2_cv()
+q2_coefficients =
+  read_csv(file.path(team_data, "q2_coefficients.csv"), show_col_types = FALSE) |>
+  mutate(
+    condition = fct_relevel(condition, condition_levels),
+    across(c(estimate, conf_low, conf_high), \(b) 100 * (exp(b) - 1), .names = "pct_{.col}")
+  )
 
 p90_p10 = function(v) quantile(v, 0.9) / quantile(v, 0.1)
 
@@ -93,11 +99,48 @@ Most of the gap between hospitals is still there once patients are held equal. T
 
 ## What the patient variables do
 
-```{r coefficients_placeholder}
-placeholder_fig("Figure 2. Coefficients for severity, age group\nand length of stay, by condition")
+```{r coefficients, fig.height = 5.2}
+term_labels = c(
+  "severityModerate" = "Severity: moderate",
+  "severityMajor" = "Severity: major",
+  "severityExtreme" = "Severity: extreme",
+  "age_group18 to 29" = "Age 18 to 29",
+  "age_group30 to 49" = "Age 30 to 49",
+  "age_group50 to 69" = "Age 50 to 69",
+  "age_group70 or Older" = "Age 70 or older"
+)
+
+q2_coefficients |>
+  filter(outcome == "charges", term %in% names(term_labels)) |>
+  mutate(term = factor(term_labels[term], levels = rev(term_labels))) |>
+  ggplot(aes(x = pct_estimate, y = term, color = condition)) +
+  geom_vline(xintercept = 0, color = site_rule) +
+  geom_linerange(aes(xmin = pct_conf_low, xmax = pct_conf_high), position = position_dodge(width = 0.7)) +
+  geom_point(size = 1.8, position = position_dodge(width = 0.7)) +
+  scale_color_manual(values = c(site_low, site_mid, site_teal, site_blue, site_high)) +
+  scale_x_continuous(labels = \(x) str_c(x, "%")) +
+  labs(x = "Difference in charges, holding the hospital and the other variables fixed (95% CI)", y = NULL, color = NULL) +
+  theme_site() +
+  theme(legend.position = "bottom")
 ```
 
-Placeholder text.
+[Figure 2. Patient variables in the full model (hospital + patients). Severity is compared with minor severity, age groups with ages 0 to 17. SPARCS 2023.]{.fig-note}
+
+```{r los_numbers, include = FALSE}
+los_effects =
+  q2_coefficients |>
+  filter(outcome == "charges", term %in% c("los", "los_sp")) |>
+  select(condition, term, estimate) |>
+  pivot_wider(names_from = term, values_from = estimate) |>
+  mutate(
+    first_days = 100 * (exp(los) - 1),
+    later_days = 100 * (exp(los + los_sp) - 1)
+  )
+
+extreme = q2_coefficients |> filter(outcome == "charges", term == "severityExtreme")
+```
+
+Length of stay matters most. Each of the first six days adds `r fmt(min(los_effects$first_days), 0)`% to `r fmt(max(los_effects$first_days), 0)`% to the charge; after the sixth day each extra day adds only `r fmt(min(los_effects$later_days), 0)`% to `r fmt(max(los_effects$later_days), 0)`%. Extreme severity adds `r fmt(min(extreme$pct_estimate), 0)`% to `r fmt(max(extreme$pct_estimate), 0)`% compared with minor severity. Age works in different directions: compared with patients under 18, adults are charged more for respiratory infections, sepsis and kidney/UTI, but less for stroke and heart failure. For estimated costs, severity and length of stay work much the same way, but the age differences are smaller.
 
 ## Does knowing the hospital improve prediction?
 
@@ -132,11 +175,40 @@ Adding the hospital cuts prediction error on new stays by `r fmt(min(cut_pct), 0
 
 ## Public and nonprofit hospitals
 
-```{r ownership_placeholder}
-placeholder_fig("Figure 4. Adjusted differences by ownership\nwithin each region")
+```{r ownership, fig.height = 4}
+ownership_summary =
+  hospital_adjusted |>
+  filter(!is.na(ownership)) |>
+  group_by(region, ownership, condition) |>
+  summarize(hospitals = n(), adjusted_ratio = median(adjusted_ratio), .groups = "drop")
+
+ownership_summary |>
+  mutate(region = if_else(region == "NYC", "New York City", "Rest of the state")) |>
+  ggplot(aes(x = adjusted_ratio, y = fct_rev(condition), color = ownership, shape = ownership)) +
+  geom_vline(xintercept = 1, color = site_blue, linetype = "dotted") +
+  geom_point(size = 2.6) +
+  facet_wrap(~ region) +
+  scale_color_manual(values = c("Nonprofit" = site_mid, "Public" = site_high)) +
+  scale_x_log10(breaks = c(0.7, 1, 1.5, 2), labels = \(x) str_c(x, "×")) +
+  labs(x = "Median adjusted charge, relative to the typical hospital (log scale)", y = NULL, color = NULL, shape = NULL) +
+  theme_site() +
+  theme(legend.position = "bottom")
 ```
 
-Placeholder text. This question was added during the project; the report explains why.
+[Figure 4. Median adjusted charge score by ownership, within New York City and the rest of the state. Hospitals with a known ownership type; there are no for-profit hospitals in the data. SPARCS 2023.]{.fig-note}
+
+```{r ownership_numbers, include = FALSE}
+by_group =
+  hospital_adjusted |>
+  filter(!is.na(ownership)) |>
+  group_by(region, ownership) |>
+  summarize(hospitals = n_distinct(hosp_id), ratio = median(adjusted_ratio), .groups = "drop")
+
+get_ratio = function(r, o) by_group$ratio[by_group$region == r & by_group$ownership == o]
+get_n = function(r, o) by_group$hospitals[by_group$region == r & by_group$ownership == o]
+```
+
+"Public" does not mean the same thing across the state. In New York City the `r get_n("NYC", "Public")` public hospitals, mostly the city's own system, charge about the typical hospital (median `r fmt(get_ratio("NYC", "Public"), 2)`×) while nonprofits charge much more (`r fmt(get_ratio("NYC", "Nonprofit"), 2)`×). In the rest of the state the order flips: the `r get_n("Rest of state", "Public")` public hospitals, mostly county and state university medical centres, charge `r fmt(get_ratio("Rest of state", "Public"), 2)`×, and nonprofits `r fmt(get_ratio("Rest of state", "Nonprofit"), 2)`×. Ownership on its own says little; it has to be read together with region.
 
 ## What to keep in mind
 
