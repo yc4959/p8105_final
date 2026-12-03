@@ -2744,9 +2744,9 @@ patient_coefficients = purrr::imap_dfr(
       by_outcome,
       function(models, outcome) {
 
-        broom::tidy(models$m2) |&gt;
+        broom::tidy(models$m2, conf.int = TRUE) |&gt;
           filter(
-            str_detect(term, &quot;^(severity|age_group)&quot;)
+            str_detect(term, &quot;^(severity|age_group|los)&quot;)
           ) |&gt;
           mutate(
             condition = condition_name,
@@ -2759,6 +2759,8 @@ patient_coefficients = purrr::imap_dfr(
             outcome,
             term,
             estimate,
+            conf_low = conf.low,
+            conf_high = conf.high,
             percent_difference
           )
       }
@@ -2766,15 +2768,19 @@ patient_coefficients = purrr::imap_dfr(
   }
 )
 
+write_csv(patient_coefficients, &quot;data/q2_coefficients.csv&quot;)
+
 patient_coefficients |&gt;
   knitr::kable(digits = 2)</code></pre>
-<table style="width:100%;">
+<table>
 <colgroup>
-<col width="27%" />
+<col width="22%" />
+<col width="8%" />
+<col width="21%" />
+<col width="9%" />
+<col width="9%" />
 <col width="10%" />
-<col width="26%" />
-<col width="11%" />
-<col width="24%" />
+<col width="19%" />
 </colgroup>
 <thead>
 <tr class="header">
@@ -2782,6 +2788,8 @@ patient_coefficients |&gt;
 <th align="left">outcome</th>
 <th align="left">term</th>
 <th align="right">estimate</th>
+<th align="right">conf_low</th>
+<th align="right">conf_high</th>
 <th align="right">percent_difference</th>
 </tr>
 </thead>
@@ -2791,6 +2799,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityModerate</td>
 <td align="right">0.05</td>
+<td align="right">0.04</td>
+<td align="right">0.06</td>
 <td align="right">5.33</td>
 </tr>
 <tr class="even">
@@ -2798,6 +2808,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityMajor</td>
 <td align="right">0.15</td>
+<td align="right">0.14</td>
+<td align="right">0.16</td>
 <td align="right">16.03</td>
 </tr>
 <tr class="odd">
@@ -2805,6 +2817,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityExtreme</td>
 <td align="right">0.31</td>
+<td align="right">0.30</td>
+<td align="right">0.32</td>
 <td align="right">35.98</td>
 </tr>
 <tr class="even">
@@ -2812,6 +2826,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group18 to 29</td>
 <td align="right">-0.07</td>
+<td align="right">-0.16</td>
+<td align="right">0.03</td>
 <td align="right">-6.42</td>
 </tr>
 <tr class="odd">
@@ -2819,6 +2835,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group30 to 49</td>
 <td align="right">-0.07</td>
+<td align="right">-0.15</td>
+<td align="right">0.02</td>
 <td align="right">-6.36</td>
 </tr>
 <tr class="even">
@@ -2826,6 +2844,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group50 to 69</td>
 <td align="right">-0.07</td>
+<td align="right">-0.15</td>
+<td align="right">0.01</td>
 <td align="right">-6.86</td>
 </tr>
 <tr class="odd">
@@ -2833,13 +2853,35 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group70 or Older</td>
 <td align="right">-0.11</td>
+<td align="right">-0.19</td>
+<td align="right">-0.02</td>
 <td align="right">-10.28</td>
+</tr>
+<tr class="even">
+<td align="left">Heart failure</td>
+<td align="left">charges</td>
+<td align="left">los</td>
+<td align="right">0.24</td>
+<td align="right">0.24</td>
+<td align="right">0.24</td>
+<td align="right">26.86</td>
+</tr>
+<tr class="odd">
+<td align="left">Heart failure</td>
+<td align="left">charges</td>
+<td align="left">los_sp</td>
+<td align="right">-0.19</td>
+<td align="right">-0.19</td>
+<td align="right">-0.19</td>
+<td align="right">-17.21</td>
 </tr>
 <tr class="even">
 <td align="left">Heart failure</td>
 <td align="left">costs</td>
 <td align="left">severityModerate</td>
 <td align="right">0.05</td>
+<td align="right">0.04</td>
+<td align="right">0.06</td>
 <td align="right">5.53</td>
 </tr>
 <tr class="odd">
@@ -2847,6 +2889,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">severityMajor</td>
 <td align="right">0.15</td>
+<td align="right">0.14</td>
+<td align="right">0.16</td>
 <td align="right">15.94</td>
 </tr>
 <tr class="even">
@@ -2854,6 +2898,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">severityExtreme</td>
 <td align="right">0.30</td>
+<td align="right">0.29</td>
+<td align="right">0.32</td>
 <td align="right">35.56</td>
 </tr>
 <tr class="odd">
@@ -2861,6 +2907,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group18 to 29</td>
 <td align="right">-0.13</td>
+<td align="right">-0.23</td>
+<td align="right">-0.03</td>
 <td align="right">-12.06</td>
 </tr>
 <tr class="even">
@@ -2868,6 +2916,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group30 to 49</td>
 <td align="right">-0.12</td>
+<td align="right">-0.21</td>
+<td align="right">-0.03</td>
 <td align="right">-11.28</td>
 </tr>
 <tr class="odd">
@@ -2875,6 +2925,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group50 to 69</td>
 <td align="right">-0.13</td>
+<td align="right">-0.22</td>
+<td align="right">-0.04</td>
 <td align="right">-11.93</td>
 </tr>
 <tr class="even">
@@ -2882,13 +2934,35 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group70 or Older</td>
 <td align="right">-0.17</td>
+<td align="right">-0.26</td>
+<td align="right">-0.08</td>
 <td align="right">-15.30</td>
+</tr>
+<tr class="odd">
+<td align="left">Heart failure</td>
+<td align="left">costs</td>
+<td align="left">los</td>
+<td align="right">0.27</td>
+<td align="right">0.26</td>
+<td align="right">0.27</td>
+<td align="right">30.37</td>
+</tr>
+<tr class="even">
+<td align="left">Heart failure</td>
+<td align="left">costs</td>
+<td align="left">los_sp</td>
+<td align="right">-0.21</td>
+<td align="right">-0.22</td>
+<td align="right">-0.21</td>
+<td align="right">-19.31</td>
 </tr>
 <tr class="odd">
 <td align="left">Kidney/UTI</td>
 <td align="left">charges</td>
 <td align="left">severityModerate</td>
 <td align="right">0.04</td>
+<td align="right">0.03</td>
+<td align="right">0.05</td>
 <td align="right">3.69</td>
 </tr>
 <tr class="even">
@@ -2896,6 +2970,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityMajor</td>
 <td align="right">0.11</td>
+<td align="right">0.09</td>
+<td align="right">0.12</td>
 <td align="right">11.17</td>
 </tr>
 <tr class="odd">
@@ -2903,6 +2979,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityExtreme</td>
 <td align="right">0.29</td>
+<td align="right">0.27</td>
+<td align="right">0.31</td>
 <td align="right">34.05</td>
 </tr>
 <tr class="even">
@@ -2910,6 +2988,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group18 to 29</td>
 <td align="right">0.18</td>
+<td align="right">0.16</td>
+<td align="right">0.20</td>
 <td align="right">19.73</td>
 </tr>
 <tr class="odd">
@@ -2917,6 +2997,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group30 to 49</td>
 <td align="right">0.22</td>
+<td align="right">0.20</td>
+<td align="right">0.24</td>
 <td align="right">25.11</td>
 </tr>
 <tr class="even">
@@ -2924,6 +3006,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group50 to 69</td>
 <td align="right">0.24</td>
+<td align="right">0.22</td>
+<td align="right">0.26</td>
 <td align="right">26.73</td>
 </tr>
 <tr class="odd">
@@ -2931,13 +3015,35 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group70 or Older</td>
 <td align="right">0.21</td>
+<td align="right">0.19</td>
+<td align="right">0.22</td>
 <td align="right">22.89</td>
+</tr>
+<tr class="even">
+<td align="left">Kidney/UTI</td>
+<td align="left">charges</td>
+<td align="left">los</td>
+<td align="right">0.22</td>
+<td align="right">0.22</td>
+<td align="right">0.23</td>
+<td align="right">25.17</td>
+</tr>
+<tr class="odd">
+<td align="left">Kidney/UTI</td>
+<td align="left">charges</td>
+<td align="left">los_sp</td>
+<td align="right">-0.18</td>
+<td align="right">-0.19</td>
+<td align="right">-0.18</td>
+<td align="right">-16.73</td>
 </tr>
 <tr class="even">
 <td align="left">Kidney/UTI</td>
 <td align="left">costs</td>
 <td align="left">severityModerate</td>
 <td align="right">0.03</td>
+<td align="right">0.02</td>
+<td align="right">0.04</td>
 <td align="right">2.99</td>
 </tr>
 <tr class="odd">
@@ -2945,6 +3051,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">severityMajor</td>
 <td align="right">0.09</td>
+<td align="right">0.08</td>
+<td align="right">0.10</td>
 <td align="right">9.40</td>
 </tr>
 <tr class="even">
@@ -2952,6 +3060,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">severityExtreme</td>
 <td align="right">0.26</td>
+<td align="right">0.24</td>
+<td align="right">0.28</td>
 <td align="right">29.34</td>
 </tr>
 <tr class="odd">
@@ -2959,6 +3069,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group18 to 29</td>
 <td align="right">0.01</td>
+<td align="right">-0.02</td>
+<td align="right">0.03</td>
 <td align="right">0.91</td>
 </tr>
 <tr class="even">
@@ -2966,6 +3078,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group30 to 49</td>
 <td align="right">0.04</td>
+<td align="right">0.02</td>
+<td align="right">0.06</td>
 <td align="right">3.72</td>
 </tr>
 <tr class="odd">
@@ -2973,6 +3087,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group50 to 69</td>
 <td align="right">0.05</td>
+<td align="right">0.03</td>
+<td align="right">0.07</td>
 <td align="right">5.54</td>
 </tr>
 <tr class="even">
@@ -2980,13 +3096,35 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group70 or Older</td>
 <td align="right">0.02</td>
+<td align="right">0.00</td>
+<td align="right">0.04</td>
 <td align="right">1.68</td>
+</tr>
+<tr class="odd">
+<td align="left">Kidney/UTI</td>
+<td align="left">costs</td>
+<td align="left">los</td>
+<td align="right">0.26</td>
+<td align="right">0.25</td>
+<td align="right">0.26</td>
+<td align="right">29.14</td>
+</tr>
+<tr class="even">
+<td align="left">Kidney/UTI</td>
+<td align="left">costs</td>
+<td align="left">los_sp</td>
+<td align="right">-0.21</td>
+<td align="right">-0.21</td>
+<td align="right">-0.21</td>
+<td align="right">-19.13</td>
 </tr>
 <tr class="odd">
 <td align="left">Respiratory infection</td>
 <td align="left">charges</td>
 <td align="left">severityModerate</td>
 <td align="right">0.06</td>
+<td align="right">0.03</td>
+<td align="right">0.08</td>
 <td align="right">5.68</td>
 </tr>
 <tr class="even">
@@ -2994,6 +3132,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityMajor</td>
 <td align="right">0.12</td>
+<td align="right">0.09</td>
+<td align="right">0.14</td>
 <td align="right">12.28</td>
 </tr>
 <tr class="odd">
@@ -3001,6 +3141,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityExtreme</td>
 <td align="right">0.28</td>
+<td align="right">0.25</td>
+<td align="right">0.31</td>
 <td align="right">32.32</td>
 </tr>
 <tr class="even">
@@ -3008,6 +3150,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group18 to 29</td>
 <td align="right">0.24</td>
+<td align="right">0.21</td>
+<td align="right">0.27</td>
 <td align="right">26.92</td>
 </tr>
 <tr class="odd">
@@ -3015,6 +3159,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group30 to 49</td>
 <td align="right">0.26</td>
+<td align="right">0.24</td>
+<td align="right">0.28</td>
 <td align="right">29.89</td>
 </tr>
 <tr class="even">
@@ -3022,6 +3168,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group50 to 69</td>
 <td align="right">0.29</td>
+<td align="right">0.27</td>
+<td align="right">0.31</td>
 <td align="right">34.14</td>
 </tr>
 <tr class="odd">
@@ -3029,13 +3177,35 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group70 or Older</td>
 <td align="right">0.27</td>
+<td align="right">0.25</td>
+<td align="right">0.29</td>
 <td align="right">30.97</td>
+</tr>
+<tr class="even">
+<td align="left">Respiratory infection</td>
+<td align="left">charges</td>
+<td align="left">los</td>
+<td align="right">0.24</td>
+<td align="right">0.24</td>
+<td align="right">0.24</td>
+<td align="right">26.82</td>
+</tr>
+<tr class="odd">
+<td align="left">Respiratory infection</td>
+<td align="left">charges</td>
+<td align="left">los_sp</td>
+<td align="right">-0.20</td>
+<td align="right">-0.20</td>
+<td align="right">-0.19</td>
+<td align="right">-17.76</td>
 </tr>
 <tr class="even">
 <td align="left">Respiratory infection</td>
 <td align="left">costs</td>
 <td align="left">severityModerate</td>
 <td align="right">0.04</td>
+<td align="right">0.01</td>
+<td align="right">0.07</td>
 <td align="right">4.44</td>
 </tr>
 <tr class="odd">
@@ -3043,6 +3213,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">severityMajor</td>
 <td align="right">0.14</td>
+<td align="right">0.11</td>
+<td align="right">0.17</td>
 <td align="right">15.02</td>
 </tr>
 <tr class="even">
@@ -3050,6 +3222,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">severityExtreme</td>
 <td align="right">0.30</td>
+<td align="right">0.27</td>
+<td align="right">0.33</td>
 <td align="right">35.33</td>
 </tr>
 <tr class="odd">
@@ -3057,6 +3231,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group18 to 29</td>
 <td align="right">0.08</td>
+<td align="right">0.05</td>
+<td align="right">0.12</td>
 <td align="right">8.77</td>
 </tr>
 <tr class="even">
@@ -3064,6 +3240,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group30 to 49</td>
 <td align="right">0.08</td>
+<td align="right">0.06</td>
+<td align="right">0.11</td>
 <td align="right">8.54</td>
 </tr>
 <tr class="odd">
@@ -3071,6 +3249,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group50 to 69</td>
 <td align="right">0.11</td>
+<td align="right">0.09</td>
+<td align="right">0.13</td>
 <td align="right">11.67</td>
 </tr>
 <tr class="even">
@@ -3078,13 +3258,35 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group70 or Older</td>
 <td align="right">0.09</td>
+<td align="right">0.07</td>
+<td align="right">0.11</td>
 <td align="right">9.16</td>
+</tr>
+<tr class="odd">
+<td align="left">Respiratory infection</td>
+<td align="left">costs</td>
+<td align="left">los</td>
+<td align="right">0.27</td>
+<td align="right">0.26</td>
+<td align="right">0.27</td>
+<td align="right">30.48</td>
+</tr>
+<tr class="even">
+<td align="left">Respiratory infection</td>
+<td align="left">costs</td>
+<td align="left">los_sp</td>
+<td align="right">-0.22</td>
+<td align="right">-0.22</td>
+<td align="right">-0.22</td>
+<td align="right">-19.95</td>
 </tr>
 <tr class="odd">
 <td align="left">Sepsis</td>
 <td align="left">charges</td>
 <td align="left">severityModerate</td>
 <td align="right">0.07</td>
+<td align="right">0.06</td>
+<td align="right">0.08</td>
 <td align="right">7.21</td>
 </tr>
 <tr class="even">
@@ -3092,6 +3294,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityMajor</td>
 <td align="right">0.20</td>
+<td align="right">0.19</td>
+<td align="right">0.21</td>
 <td align="right">21.81</td>
 </tr>
 <tr class="odd">
@@ -3099,6 +3303,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityExtreme</td>
 <td align="right">0.47</td>
+<td align="right">0.46</td>
+<td align="right">0.48</td>
 <td align="right">59.58</td>
 </tr>
 <tr class="even">
@@ -3106,6 +3312,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group18 to 29</td>
 <td align="right">0.18</td>
+<td align="right">0.16</td>
+<td align="right">0.20</td>
 <td align="right">19.75</td>
 </tr>
 <tr class="odd">
@@ -3113,6 +3321,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group30 to 49</td>
 <td align="right">0.20</td>
+<td align="right">0.18</td>
+<td align="right">0.21</td>
 <td align="right">21.72</td>
 </tr>
 <tr class="even">
@@ -3120,6 +3330,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group50 to 69</td>
 <td align="right">0.20</td>
+<td align="right">0.19</td>
+<td align="right">0.22</td>
 <td align="right">22.75</td>
 </tr>
 <tr class="odd">
@@ -3127,13 +3339,35 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group70 or Older</td>
 <td align="right">0.15</td>
+<td align="right">0.13</td>
+<td align="right">0.16</td>
 <td align="right">15.96</td>
+</tr>
+<tr class="even">
+<td align="left">Sepsis</td>
+<td align="left">charges</td>
+<td align="left">los</td>
+<td align="right">0.24</td>
+<td align="right">0.24</td>
+<td align="right">0.24</td>
+<td align="right">26.88</td>
+</tr>
+<tr class="odd">
+<td align="left">Sepsis</td>
+<td align="left">charges</td>
+<td align="left">los_sp</td>
+<td align="right">-0.19</td>
+<td align="right">-0.19</td>
+<td align="right">-0.19</td>
+<td align="right">-17.57</td>
 </tr>
 <tr class="even">
 <td align="left">Sepsis</td>
 <td align="left">costs</td>
 <td align="left">severityModerate</td>
 <td align="right">0.06</td>
+<td align="right">0.05</td>
+<td align="right">0.07</td>
 <td align="right">6.47</td>
 </tr>
 <tr class="odd">
@@ -3141,6 +3375,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">severityMajor</td>
 <td align="right">0.18</td>
+<td align="right">0.17</td>
+<td align="right">0.20</td>
 <td align="right">20.22</td>
 </tr>
 <tr class="even">
@@ -3148,6 +3384,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">severityExtreme</td>
 <td align="right">0.46</td>
+<td align="right">0.45</td>
+<td align="right">0.47</td>
 <td align="right">58.42</td>
 </tr>
 <tr class="odd">
@@ -3155,6 +3393,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group18 to 29</td>
 <td align="right">0.07</td>
+<td align="right">0.05</td>
+<td align="right">0.09</td>
 <td align="right">7.21</td>
 </tr>
 <tr class="even">
@@ -3162,6 +3402,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group30 to 49</td>
 <td align="right">0.08</td>
+<td align="right">0.06</td>
+<td align="right">0.09</td>
 <td align="right">7.86</td>
 </tr>
 <tr class="odd">
@@ -3169,6 +3411,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group50 to 69</td>
 <td align="right">0.08</td>
+<td align="right">0.07</td>
+<td align="right">0.10</td>
 <td align="right">8.72</td>
 </tr>
 <tr class="even">
@@ -3176,13 +3420,35 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group70 or Older</td>
 <td align="right">0.03</td>
+<td align="right">0.01</td>
+<td align="right">0.05</td>
 <td align="right">3.14</td>
+</tr>
+<tr class="odd">
+<td align="left">Sepsis</td>
+<td align="left">costs</td>
+<td align="left">los</td>
+<td align="right">0.27</td>
+<td align="right">0.27</td>
+<td align="right">0.27</td>
+<td align="right">30.87</td>
+</tr>
+<tr class="even">
+<td align="left">Sepsis</td>
+<td align="left">costs</td>
+<td align="left">los_sp</td>
+<td align="right">-0.22</td>
+<td align="right">-0.22</td>
+<td align="right">-0.22</td>
+<td align="right">-19.96</td>
 </tr>
 <tr class="odd">
 <td align="left">Stroke</td>
 <td align="left">charges</td>
 <td align="left">severityModerate</td>
 <td align="right">0.04</td>
+<td align="right">0.03</td>
+<td align="right">0.05</td>
 <td align="right">4.24</td>
 </tr>
 <tr class="even">
@@ -3190,6 +3456,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityMajor</td>
 <td align="right">0.09</td>
+<td align="right">0.08</td>
+<td align="right">0.11</td>
 <td align="right">9.57</td>
 </tr>
 <tr class="odd">
@@ -3197,6 +3465,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">severityExtreme</td>
 <td align="right">0.31</td>
+<td align="right">0.29</td>
+<td align="right">0.33</td>
 <td align="right">36.10</td>
 </tr>
 <tr class="even">
@@ -3204,6 +3474,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group18 to 29</td>
 <td align="right">-0.04</td>
+<td align="right">-0.17</td>
+<td align="right">0.09</td>
 <td align="right">-3.67</td>
 </tr>
 <tr class="odd">
@@ -3211,6 +3483,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group30 to 49</td>
 <td align="right">-0.13</td>
+<td align="right">-0.25</td>
+<td align="right">0.00</td>
 <td align="right">-11.75</td>
 </tr>
 <tr class="even">
@@ -3218,6 +3492,8 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group50 to 69</td>
 <td align="right">-0.18</td>
+<td align="right">-0.30</td>
+<td align="right">-0.06</td>
 <td align="right">-16.36</td>
 </tr>
 <tr class="odd">
@@ -3225,13 +3501,35 @@ patient_coefficients |&gt;
 <td align="left">charges</td>
 <td align="left">age_group70 or Older</td>
 <td align="right">-0.23</td>
+<td align="right">-0.35</td>
+<td align="right">-0.12</td>
 <td align="right">-20.89</td>
+</tr>
+<tr class="even">
+<td align="left">Stroke</td>
+<td align="left">charges</td>
+<td align="left">los</td>
+<td align="right">0.20</td>
+<td align="right">0.20</td>
+<td align="right">0.20</td>
+<td align="right">22.17</td>
+</tr>
+<tr class="odd">
+<td align="left">Stroke</td>
+<td align="left">charges</td>
+<td align="left">los_sp</td>
+<td align="right">-0.16</td>
+<td align="right">-0.17</td>
+<td align="right">-0.16</td>
+<td align="right">-15.08</td>
 </tr>
 <tr class="even">
 <td align="left">Stroke</td>
 <td align="left">costs</td>
 <td align="left">severityModerate</td>
 <td align="right">0.04</td>
+<td align="right">0.03</td>
+<td align="right">0.06</td>
 <td align="right">4.47</td>
 </tr>
 <tr class="odd">
@@ -3239,6 +3537,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">severityMajor</td>
 <td align="right">0.09</td>
+<td align="right">0.08</td>
+<td align="right">0.11</td>
 <td align="right">9.83</td>
 </tr>
 <tr class="even">
@@ -3246,6 +3546,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">severityExtreme</td>
 <td align="right">0.31</td>
+<td align="right">0.29</td>
+<td align="right">0.33</td>
 <td align="right">35.93</td>
 </tr>
 <tr class="odd">
@@ -3253,6 +3555,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group18 to 29</td>
 <td align="right">-0.17</td>
+<td align="right">-0.32</td>
+<td align="right">-0.03</td>
 <td align="right">-16.00</td>
 </tr>
 <tr class="even">
@@ -3260,6 +3564,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group30 to 49</td>
 <td align="right">-0.25</td>
+<td align="right">-0.38</td>
+<td align="right">-0.12</td>
 <td align="right">-22.07</td>
 </tr>
 <tr class="odd">
@@ -3267,6 +3573,8 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group50 to 69</td>
 <td align="right">-0.30</td>
+<td align="right">-0.43</td>
+<td align="right">-0.16</td>
 <td align="right">-25.62</td>
 </tr>
 <tr class="even">
@@ -3274,7 +3582,27 @@ patient_coefficients |&gt;
 <td align="left">costs</td>
 <td align="left">age_group70 or Older</td>
 <td align="right">-0.35</td>
+<td align="right">-0.48</td>
+<td align="right">-0.21</td>
 <td align="right">-29.25</td>
+</tr>
+<tr class="odd">
+<td align="left">Stroke</td>
+<td align="left">costs</td>
+<td align="left">los</td>
+<td align="right">0.25</td>
+<td align="right">0.24</td>
+<td align="right">0.25</td>
+<td align="right">28.11</td>
+</tr>
+<tr class="even">
+<td align="left">Stroke</td>
+<td align="left">costs</td>
+<td align="left">los_sp</td>
+<td align="right">-0.21</td>
+<td align="right">-0.21</td>
+<td align="right">-0.21</td>
+<td align="right">-18.82</td>
 </tr>
 </tbody>
 </table>

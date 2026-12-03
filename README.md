@@ -44,7 +44,6 @@ p8105_final/
 ├── q2_adjusted.Rmd         # Q2: differences after accounting for patients
 ├── q3_consistency.Rmd      # Q3: consistency across conditions
 ├── estimator.Rmd           # Charge estimator
-├── map.Rmd                 # Hospital map
 ├── report.Rmd              # Full report
 ├── website/                # Website source files (see website/README.md)
 ├── docs/                   # Built website, published with GitHub Pages
@@ -52,7 +51,10 @@ p8105_final/
     ├── sparcs_clean.csv           # Cleaned stays (made by data_pipeline.Rmd)
     ├── hospital_medians.csv       # Q1 output
     ├── hospital_adjusted.csv      # Q2 output
+    ├── q2_coefficients.csv        # Q2 output (patient variables)
+    ├── q2_cv_summary.csv          # Q2 output (cross-validation)
     ├── hospital_consistency.csv   # Q3 output
+    ├── q3_pairs.csv               # Q3 output (pairwise correlations)
     └── estimator_grid.csv         # Estimator output
 ```
 
@@ -76,7 +78,7 @@ Details are in `analysis_rules.md`.
 3. Knit the analysis files in this order (each one saves a file the next ones use):
 
 ```
-q1_gaps.Rmd -> q2_adjusted.Rmd -> estimator.Rmd -> q3_consistency.Rmd -> map.Rmd
+q1_gaps.Rmd -> q2_adjusted.Rmd -> estimator.Rmd -> q3_consistency.Rmd -> report.Rmd
 ```
 
 4. Build the website: open `website/` as the working directory and run
