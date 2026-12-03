@@ -1,0 +1,108 @@
+---
+title: "Project Report: Same Diagnosis, Different Bills?"
+subtitle: "Variation in Hospital Charges and Estimated Costs for Five Common Conditions in New York, 2023"
+author: "Yimeng Cao (yc4959), Zeheng Wei (zw3268), Yichuan Ma (ym3197), Jiaxuan Su (js7161), Yulin Zhu (yz5458)"
+date: "December 2026"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: hide
+---
+
+```{r setup, message = FALSE}
+library(tidyverse)
+library(ggridges)
+library(patchwork)
+
+knitr::opts_chunk$set(
+  fig.width = 6,
+  fig.asp = .6,
+  out.width = "90%",
+  message = FALSE,
+  warning = FALSE
+)
+
+theme_set(theme_minimal() + theme(legend.position = "bottom"))
+
+options(
+  ggplot2.continuous.colour = "viridis",
+  ggplot2.continuous.fill = "viridis"
+)
+
+scale_colour_discrete = scale_colour_viridis_d
+scale_fill_discrete = scale_fill_viridis_d
+```
+
+```{r load}
+sparcs_clean =
+  read_csv(
+    "./data/sparcs_clean.csv",
+    col_types = cols(
+      condition = col_factor(levels = c("Heart failure", "Respiratory infection", "Stroke", "Sepsis", "Kidney/UTI")),
+      severity  = col_factor(levels = c("Minor", "Moderate", "Major", "Extreme")),
+      age_group = col_factor(levels = c("0 to 17", "18 to 29", "30 to 49", "50 to 69", "70 or Older")),
+      payer     = col_factor(levels = c("Medicare", "Medicaid", "Private", "Other")),
+      ownership = col_factor(levels = c("Nonprofit", "Public"))
+    )
+  )
+
+# rule 1: drop stays with costs under $500
+sparcs_eda =
+  sparcs_clean |>
+  filter(costs >= 500)
+```
+
+```{r numbers}
+# numbers used in the text below, so they update if the data change
+
+n_top_coded = sum(sparcs_clean$los_top_coded)
+n_low_cost  = sum(sparcs_clean$costs < 500)
+n_below     = sum(sparcs_clean$charges < sparcs_clean$costs)
+n_kids      = sum(sparcs_eda$age_group == "0 to 17")
+
+bronx =
+  sparcs_clean |>
+  filter(facility_name == "BronxCare Hospital Center") |>
+  summarize(stays = n(), share_below = mean(charges < costs))
+
+# hospitals with at least 30 stays in each condition (rule 2)
+hosp_30 =
+  sparcs_eda |>
+  count(condition, hosp_id) |>
+  filter(n >= 30) |>
+  count(condition)
+
+share_kept_30 =
+  sparcs_eda |>
+  group_by(condition, hosp_id) |>
+  filter(n() >= 30) |>
+  ungroup() |>
+  nrow() / nrow(sparcs_eda)
+```
+
+# Motivation
+
+If two people in New York go to the hospital for the same things, these bills can be very different depending on which hospital they go to. We were curious how big these differences actually are.
+
+This has been in the news a lot. Since 2021, hospitals have to post their prices online, and the No Surprises Act started protecting patients from many surprise bills in 2022. But even with a price list, it's hard to tell if a hospital is really more expensive, or if it just treats sicker patients.
+
+So in our project, we look at five common conditions in New York and ask how much hospitals differ, whether patient differences explain it, and whether a hospital that is expensive for one condition is expensive for the others too.
+
+# Related Work
+
+We didn't know at first how SPARCS gets its "costs", so we looked it up. According to the [New York State Department of Health](https://www.health.ny.gov/statistics/sparcs/sb/docs/sb10.pdf), costs are not measured directly. They are estimated by taking the charges on each stay and multiplying by the hospital's cost-to-charge ratio, which comes from the hospital's cost report. This means costs are basically built from charges, so we had to be careful when we compared the two later.
+
+# Initial Questions
+
+These are the three questions from our proposal, and how they changed:
+
+1. **Where we started:** do charges and costs differ across hospitals for the same condition?
+    - **What we ended up asking:** how big is the gap between expensive and cheap hospitals? And which hospitals are really different, not just small hospitals with a few unusual stays? We have so many stays that almost any difference would be "significant", so we looked at the size of the gap instead of p-values.
+2. **Where we started:** does patient case-mix explain the gap?
+    - **What we ended up asking:** how much smaller does the gap get after we account for severity, age and length of stay? Does knowing the hospital help predict charges? While doing EDA we also noticed public hospitals looked more expensive, so we added a comparison of public and nonprofit hospitals.
+3. **Where we started:** using each hospital's median charge, does the variation depend on the condition and the hospital?
+    - **What we ended up asking:** if a hospital is expensive for one condition, is it expensive for the others too? The rankings turned out to be really similar, so then we wondered if this was about using more resources or just about pricing, and we compared charges, costs and markup.
+
+Also, our proposal says "other pneumonia" in question 3. That was a mistake. We used kidney and urinary tract infections instead, so each condition is from a different body system.
+
