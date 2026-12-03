@@ -60,7 +60,7 @@ if (window.hljs) {
 
 
 
-<link rel="stylesheet" href="styles.css?v=20261203155617" type="text/css" />
+<link rel="stylesheet" href="styles.css" type="text/css" />
 
 
 
@@ -492,26 +492,26 @@ Get the highlights.
 <div class="card-bill">
 <p><span class="k">Question 1 · the gap</span> <span class="v"
 data-count="5.8" data-decimals="1" data-suffix="×">5.8×</span></p>
-<p>Median charges at the 90th versus the 10th percentile hospital, for
-the same condition (largest of the five).</p>
+<p>For the same condition, expensive hospitals charge up to this many
+times what cheap ones charge (90th vs. 10th percentile hospital).</p>
 </div>
 <div class="card-bill">
 <p><span class="k">Question 2 · after adjustment</span> <span class="v"
 data-count="4.7" data-decimals="1" data-suffix="×">4.7×</span></p>
-<p>The gap between the 90th and 10th percentile hospital after
-accounting for severity, age and length of stay (largest of the
-five).</p>
+<p>Still this far apart after we compare hospitals as if they all had
+the same patients.</p>
 </div>
 <div class="card-bill">
 <p><span class="k">Question 3 · consistency</span> <span class="v"
 data-count="0.96" data-decimals="2">0.96</span></p>
-<p>Rank correlation of hospital charges between two conditions (median
-of the ten pairs; 1 means the same order).</p>
+<p>How similar the hospital rankings are across conditions (1 = exactly
+the same). Expensive for one condition means expensive for all.</p>
 </div>
 <div class="card-bill">
 <p><span class="k">Charges versus costs</span> <span class="v"
 data-count="3.3" data-decimals="1" data-suffix="×">3.3×</span></p>
-<p>Median charge-to-cost ratio across hospitals and conditions.</p>
+<p>A typical hospital bills about this many times what the stay actually
+cost it.</p>
 </div>
 <div class="card-bill">
 <p><span class="k">Go deeper</span> <span class="v">→</span></p>
@@ -617,33 +617,33 @@ typical bill at each hospital.</span></p>
 <p><span class="step-n">01</span></p>
 <div id="one-dot-one-hospital." class="section level3">
 <h3>One dot, one hospital.</h3>
-<p>Each dot is one hospital’s median charge for a heart failure
-stay.</p>
+<p>Each dot is one hospital. The further right, the more it charges for
+a heart failure stay. The vertical position is random, only to keep the
+dots from overlapping.</p>
 </div>
 </div>
 <div class="step">
 <p><span class="step-n">02</span></p>
 <div id="line-them-up." class="section level3">
 <h3>Line them up.</h3>
-<p>From the most expensive hospital at the top to the least expensive at
-the bottom.</p>
+<p>Now sorted: most expensive at the top, cheapest at the bottom.</p>
 </div>
 </div>
 <div class="step">
 <p><span class="step-n">03</span></p>
 <div id="the-two-ends." class="section level3">
 <h3>The two ends.</h3>
-<p>The most expensive tenth and the cheapest tenth. The distance between
-the 90th and the 10th percentile is the gap we measure.</p>
+<p>The top 10% and the bottom 10%. The hospital at the 90th percentile
+charges almost six times as much as the one at the 10th.</p>
 </div>
 </div>
 <div class="step">
 <p><span class="step-n">04</span></p>
 <div id="now-look-at-costs." class="section level3">
 <h3>Now look at costs.</h3>
-<p>The same hospitals, in the same order, placed by the state’s estimate
-of what the stay cost them. <a href="findings_q1.html">See the Question
-1 findings →</a></p>
+<p>Same hospitals, now placed by what the stay cost the hospital. Costs
+are closer together than charges. <a href="findings_q1.html">See the
+Question 1 findings →</a></p>
 </div>
 </div>
 </div>
@@ -654,9 +654,9 @@ of what the stay cost them. <a href="findings_q1.html">See the Question
 <div id="what-changes-once-we-account-for-patients"
 class="section level2">
 <h2>What changes once we account for patients?</h2>
-<p><span class="lede">Hospitals treat different patients. We compare
-them again after adjusting for severity of illness, age group and length
-of stay.</span></p>
+<p><span class="lede">Maybe expensive hospitals just treat sicker
+patients? We compared them again as if every hospital had the same
+patients.</span></p>
 </div>
 </div>
 <div class="scrolly" data-bg="q2">
@@ -675,26 +675,25 @@ of stay.</span></p>
 <p><span class="step-n">01</span></p>
 <div id="before." class="section level3">
 <h3>Before.</h3>
-<p>Each hospital’s heart failure charges compared with the typical
-hospital, before accounting for patients.</p>
+<p>Each hospital’s heart failure charge compared with the typical
+hospital.</p>
 </div>
 </div>
 <div class="step">
 <p><span class="step-n">02</span></p>
 <div id="same-patients-same-yardstick." class="section level3">
 <h3>Same patients, same yardstick.</h3>
-<p>Each dot slides to where the hospital sits once severity, age and
-length of stay are held equal. Some move toward the middle. Some move
-away.</p>
+<p>Each dot moves to where the hospital would be if every hospital had
+the same patients. Most dots barely move: for 86% of hospitals, the
+change is under 20%.</p>
 </div>
 </div>
 <div class="step">
 <p><span class="step-n">03</span></p>
 <div id="after." class="section level3">
 <h3>After.</h3>
-<p>Re-ranked on the adjusted comparison. What is left is the difference
-patients do not explain. <a href="findings_q2.html">See the Question 2
-findings →</a></p>
+<p>The gap is still there. Patient differences explain only a small part
+of it. <a href="findings_q2.html">See the Question 2 findings →</a></p>
 </div>
 </div>
 </div>
@@ -705,9 +704,9 @@ findings →</a></p>
 <div id="is-an-expensive-hospital-expensive-for-everything"
 class="section level2">
 <h2>Is an expensive hospital expensive for everything?</h2>
-<p><span class="lede">One row per hospital, one column per condition.
-Darker cells are above the typical hospital, lighter cells are below,
-grey means too few cases to say.</span></p>
+<p><span class="lede">Each row is a hospital, each column is a
+condition. Dark = more expensive than the typical hospital, light =
+cheaper, grey = too few stays to say.</span></p>
 </div>
 </div>
 <div class="scrolly" data-bg="q3">
@@ -741,9 +740,9 @@ hospital for each condition?</p>
 <p><span class="step-n">03</span></p>
 <div id="sorted." class="section level3">
 <h3>Sorted.</h3>
-<p>Put the most expensive hospitals at the top. Rows that stay dark or
-stay light all the way across are consistently high or consistently low.
-<a href="findings_q3.html">See the Question 3 findings →</a></p>
+<p>Sort the hospitals, and most rows stay dark or stay light all the way
+across: an expensive hospital is expensive for everything. <a
+href="findings_q3.html">See the Question 3 findings →</a></p>
 </div>
 </div>
 </div>
@@ -814,7 +813,7 @@ methods</a> · <a href="team.html">Team</a></p>
   Data: New York State Department of Health, SPARCS 2023 ·
   Charges are billed amounts, not what patients paid.
 </div>
-<script src="js/site.js?v=20261203152315"></script>
+<script src="js/site.js?v=20261113d"></script>
 
 
 

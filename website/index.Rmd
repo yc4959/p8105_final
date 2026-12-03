@@ -138,28 +138,28 @@ headline_consistent =
 [Question 1 · the gap]{.k}
 <span class="v" data-count="`r headline_gap`" data-decimals="1" data-suffix="×">`r headline_gap`×</span>
 
-Median charges at the 90th versus the 10th percentile hospital, for the same condition (largest of the five).
+For the same condition, expensive hospitals charge up to this many times what cheap ones charge (90th vs. 10th percentile hospital).
 :::
 
 ::: {.card-bill}
 [Question 2 · after adjustment]{.k}
 <span class="v" data-count="`r headline_adjusted`" data-decimals="1" data-suffix="×">`r headline_adjusted`×</span>
 
-The gap between the 90th and 10th percentile hospital after accounting for severity, age and length of stay (largest of the five).
+Still this far apart after we compare hospitals as if they all had the same patients.
 :::
 
 ::: {.card-bill}
 [Question 3 · consistency]{.k}
 <span class="v" data-count="`r headline_consistent`" data-decimals="2">`r headline_consistent`</span>
 
-Rank correlation of hospital charges between two conditions (median of the ten pairs; 1 means the same order).
+How similar the hospital rankings are across conditions (1 = exactly the same). Expensive for one condition means expensive for all.
 :::
 
 ::: {.card-bill}
 [Charges versus costs]{.k}
 <span class="v" data-count="`r headline_markup`" data-decimals="1" data-suffix="×">`r headline_markup`×</span>
 
-Median charge-to-cost ratio across hospitals and conditions.
+A typical hospital bills about this many times what the stay actually cost it.
 :::
 
 ::: {.card-bill}
@@ -333,7 +333,7 @@ scrolly_script(q1_marks, q1_states)
 
 ### One dot, one hospital.
 
-Each dot is one hospital's median charge for a heart failure stay.
+Each dot is one hospital. The further right, the more it charges for a heart failure stay. The vertical position is random, only to keep the dots from overlapping.
 :::
 
 ::: {.step}
@@ -341,7 +341,7 @@ Each dot is one hospital's median charge for a heart failure stay.
 
 ### Line them up.
 
-From the most expensive hospital at the top to the least expensive at the bottom.
+Now sorted: most expensive at the top, cheapest at the bottom.
 :::
 
 ::: {.step}
@@ -349,7 +349,7 @@ From the most expensive hospital at the top to the least expensive at the bottom
 
 ### The two ends.
 
-The most expensive tenth and the cheapest tenth. The distance between the 90th and the 10th percentile is the gap we measure.
+The top 10% and the bottom 10%. The hospital at the 90th percentile charges almost six times as much as the one at the 10th.
 :::
 
 ::: {.step}
@@ -357,7 +357,7 @@ The most expensive tenth and the cheapest tenth. The distance between the 90th a
 
 ### Now look at costs.
 
-The same hospitals, in the same order, placed by the state's estimate of what the stay cost them. [See the Question 1 findings →](findings_q1.html)
+Same hospitals, now placed by what the stay cost the hospital. Costs are closer together than charges. [See the Question 1 findings →](findings_q1.html)
 :::
 
 ::::
@@ -372,7 +372,7 @@ The same hospitals, in the same order, placed by the state's estimate of what th
 
 ## What changes once we account for patients?
 
-[Hospitals treat different patients. We compare them again after adjusting for severity of illness, age group and length of stay.]{.lede}
+[Maybe expensive hospitals just treat sicker patients? We compared them again as if every hospital had the same patients.]{.lede}
 
 :::::
 
@@ -466,7 +466,7 @@ scrolly_script(q2_marks, q2_states)
 
 ### Before.
 
-Each hospital's heart failure charges compared with the typical hospital, before accounting for patients.
+Each hospital's heart failure charge compared with the typical hospital.
 :::
 
 ::: {.step}
@@ -474,7 +474,7 @@ Each hospital's heart failure charges compared with the typical hospital, before
 
 ### Same patients, same yardstick.
 
-Each dot slides to where the hospital sits once severity, age and length of stay are held equal. Some move toward the middle. Some move away.
+Each dot moves to where the hospital would be if every hospital had the same patients. Most dots barely move: for 86% of hospitals, the change is under 20%.
 :::
 
 ::: {.step}
@@ -482,7 +482,7 @@ Each dot slides to where the hospital sits once severity, age and length of stay
 
 ### After.
 
-Re-ranked on the adjusted comparison. What is left is the difference patients do not explain. [See the Question 2 findings →](findings_q2.html)
+The gap is still there. Patient differences explain only a small part of it. [See the Question 2 findings →](findings_q2.html)
 :::
 
 ::::
@@ -497,7 +497,7 @@ Re-ranked on the adjusted comparison. What is left is the difference patients do
 
 ## Is an expensive hospital expensive for everything?
 
-[One row per hospital, one column per condition. Darker cells are above the typical hospital, lighter cells are below, grey means too few cases to say.]{.lede}
+[Each row is a hospital, each column is a condition. Dark = more expensive than the typical hospital, light = cheaper, grey = too few stays to say.]{.lede}
 
 :::::
 
@@ -634,7 +634,7 @@ In no particular order, the picture looks like noise.
 
 ### Sorted.
 
-Put the most expensive hospitals at the top. Rows that stay dark or stay light all the way across are consistently high or consistently low. [See the Question 3 findings →](findings_q3.html)
+Sort the hospitals, and most rows stay dark or stay light all the way across: an expensive hospital is expensive for everything. [See the Question 3 findings →](findings_q3.html)
 :::
 
 ::::
