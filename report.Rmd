@@ -144,6 +144,8 @@ After cleaning we have **`r format(nrow(sparcs_clean), big.mark = ",")`** stays 
 | --- | --- | --- |
 | `sparcs_clean.csv` | One row per stay | `data_pipeline.Rmd` |
 | `hospital_medians.csv` | One row per hospital and condition: medians, bootstrap intervals, funnel limits, markup | `q1_gaps.Rmd` |
+| `hospital_adjusted.csv` | One row per hospital and condition: scores before and after adjustment | `q2_adjusted.Rmd` |
+| `q2_cv_summary.csv` | Cross-validation RMSE for each model | `q2_adjusted.Rmd` |
 | `estimator_grid.csv` | Predicted charges for a typical patient at each hospital | `estimator.Rmd` |
 
 The variables we use most are `condition`, `severity`, `age_group`, `payer`, `los` (days), `charges`, `costs`, and for each hospital, `ownership` and `hospital_service_area`.
@@ -246,3 +248,145 @@ get_median = function(r, o) {
 ```
 
 NYC hospitals cost more than the rest of the state. Public hospitals also looked more expensive, and at first we thought this was just because a lot of them are in the city. But the gap is still there when we split by region: in NYC the median cost is about `r get_median("NYC", "Public")` at public hospitals and `r get_median("NYC", "Nonprofit")` at nonprofits, and outside the city it's about `r get_median("Rest of state", "Public")` and `r get_median("Rest of state", "Nonprofit")`. So we decided to look at ownership within each region in Q2, after adjusting for patients.
+
+# Additional Analysis
+
+```{r load-results}
+hospital_medians =
+  read_csv("./data/hospital_medians.csv") |>
+  mutate(condition = fct_relevel(condition, levels(sparcs_eda$condition)))
+
+hospital_adjusted =
+  read_csv("./data/hospital_adjusted.csv") |>
+  mutate(condition = fct_relevel(condition, levels(sparcs_eda$condition)))
+
+q2_cv = read_csv("./data/q2_cv_summary.csv")
+
+# P90 divided by P10, our measure of how far apart hospitals are
+p90_p10 = function(x) {
+  quantile(x, .9) / quantile(x, .1)
+}
+```
+
+## Q1: How far apart are hospitals?
+
+```{r q1-numbers}
+q1_gaps =
+  hospital_medians |>
+  filter(enough_cases) |>
+  group_by(condition) |>
+  summarize(
+    charges_gap = p90_p10(median_charges),
+    costs_gap   = p90_p10(median_costs),
+    spearman    = cor(median_charges, median_costs, method = "spearman")
+  )
+
+q1_markup =
+  hospital_medians |>
+  filter(enough_cases) |>
+  pull(markup)
+
+q1_funnel =
+  hospital_medians |>
+  count(funnel)
+
+# pull one number from the funnel counts
+get_funnel = function(f) {
+  q1_funnel |>
+    filter(funnel == f) |>
+    pull(n)
+}
+```
+
+For each hospital and condition, we took the median charge and the median cost, and then compared hospitals with at least 30 stays. To measure how far apart hospitals are, we divided the 90th percentile of these medians by the 10th percentile (P90/P10). This way a few extreme hospitals don't drive the result.
+
+The gap is big. For charges, P90/P10 goes from `r round(min(q1_gaps$charges_gap), 2)` to `r round(max(q1_gaps$charges_gap), 2)`, so a hospital near the top bills about five times what a hospital near the bottom bills for the same condition. Costs vary less, from `r round(min(q1_gaps$costs_gap), 2)` to `r round(max(q1_gaps$costs_gap), 2)`, and this is true for all five conditions.
+
+```{r q1-scatter, fig.asp = .7}
+hospital_medians |>
+  filter(enough_cases) |>
+  ggplot(aes(x = median_costs, y = median_charges, color = condition)) +
+  geom_point(alpha = .6) +
+  scale_x_log10(labels = scales::dollar_format(accuracy = 1, scale = .001, suffix = "k")) +
+  scale_y_log10(labels = scales::dollar_format(accuracy = 1, scale = .001, suffix = "k")) +
+  facet_wrap(~ condition) +
+  labs(x = "Hospital median cost (log scale)", y = "Hospital median charge (log scale)") +
+  theme(legend.position = "none")
+```
+
+Hospitals with higher costs usually also charge more (Spearman correlation `r round(min(q1_gaps$spearman), 2)` to `r round(max(q1_gaps$spearman), 2)`). But the points are pretty spread out, because hospitals mark up their costs by very different amounts. The median charge is anywhere from `r round(min(q1_markup), 1)` to `r round(max(q1_markup), 1)` times the median cost.
+
+We also wanted to know if small hospitals were the ones that looked extreme, since a median from a few stays can jump around a lot. So we made funnel plots with all hospitals, where the 95% limits get narrower as the number of stays goes up (see `q1_gaps.md`). Only `r get_funnel("Within")` of the `r sum(q1_funnel$n)` hospital and condition pairs were inside the limits for charges. So most of the differences are not just noise from small hospitals. Of course, nothing here is adjusted for patients yet, which is what Q2 does.
+
+## Q2: Do patients explain the gap?
+
+```{r q2-numbers}
+q2_gaps =
+  hospital_adjusted |>
+  group_by(condition) |>
+  summarize(
+    before_charges = p90_p10(charges_unadjusted),
+    after_charges  = p90_p10(charges_adjusted),
+    before_costs   = p90_p10(costs_unadjusted),
+    after_costs    = p90_p10(costs_adjusted)
+  ) |>
+  mutate(
+    drop_charges = 100 * (1 - after_charges / before_charges),
+    drop_costs   = 100 * (1 - after_costs / before_costs)
+  )
+
+q2_drops = c(q2_gaps$drop_charges, q2_gaps$drop_costs)
+
+q2_best =
+  q2_cv |>
+  group_by(condition, outcome) |>
+  filter(rmse_log == min(rmse_log)) |>
+  ungroup()
+```
+
+For each condition, we fit linear models for log charges and log costs with severity, age group and length of stay, with and without the hospital. Because of what we saw in the EDA, length of stay has a change point at 6 days (`los` plus `los_sp = (los - 6)` after day 6). Then we used the model to predict what each hospital would charge for the same mix of patients, and compared P90/P10 before and after.
+
+```{r q2-before-after}
+hospital_adjusted |>
+  pivot_longer(
+    c(charges_unadjusted, charges_adjusted),
+    names_to = "adjustment",
+    values_to = "charges"
+  ) |>
+  mutate(
+    adjustment = if_else(adjustment == "charges_unadjusted", "Before", "After"),
+    adjustment = fct_relevel(adjustment, "Before")
+  ) |>
+  group_by(condition, adjustment) |>
+  summarize(gap = p90_p10(charges), .groups = "drop") |>
+  ggplot(aes(x = gap, y = fct_rev(condition))) +
+  geom_line(aes(group = condition), color = "grey") +
+  geom_point(aes(color = adjustment), size = 3) +
+  labs(x = "P90/P10 of hospital charges", y = NULL, color = NULL)
+```
+
+Adjusting for patients only makes the gap `r round(min(q2_drops))`% to `r round(max(q2_drops))`% smaller. Stroke and sepsis shrink the most, and respiratory infections the least. After adjustment, P90/P10 for charges is still `r round(min(q2_gaps$after_charges), 2)` to `r round(max(q2_gaps$after_charges), 2)`. Another way to see this: in the models, adding the hospital raised R² by about 0.32 to 0.45 for charges and 0.19 to 0.32 for costs (from the ANOVA in `q2_adjusted.md`). So knowing the hospital tells you a lot, even when the patients are the same.
+
+Length of stay acts like we thought from the EDA. Each extra day adds about 22% to 27% to charges for the first six days, and only about 4% to 5% after that. We checked this with 20 rounds of cross-validation (80% train, 20% test). The model with the hospital and the change point had the lowest RMSE for every condition and both outcomes (`r round(min(q2_best$rmse_log), 3)` to `r round(max(q2_best$rmse_log), 3)` on the log scale). Taking out the hospital almost doubled the error.
+
+```{r q2-ownership}
+q2_ownership =
+  hospital_adjusted |>
+  drop_na(ownership) |>
+  group_by(region, ownership) |>
+  summarize(
+    hospitals = n_distinct(hosp_id),
+    charges   = median(charges_adjusted),
+    costs     = median(costs_adjusted),
+    .groups = "drop"
+  )
+
+q2_ownership |>
+  knitr::kable(
+    digits = 0,
+    col.names = c("Region", "Ownership", "Hospitals", "Median adjusted charge", "Median adjusted cost")
+  )
+```
+
+In the EDA, public hospitals looked more expensive in both regions, so we checked this again after adjustment. Public hospitals still have higher adjusted costs in both regions. But charges go in different directions: in NYC, public hospitals charge less than nonprofits, and outside NYC they charge more. There are only `r sum(q2_ownership$hospitals[q2_ownership$ownership == "Public"])` public hospitals, so we don't want to read too much into this.
+
