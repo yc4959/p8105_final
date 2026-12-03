@@ -2,7 +2,7 @@
 title: 'Q1: Differences Across Hospitals'
 author: "Yichuan Ma"
 date: "2026-11-16"
-output: html_document
+output: github_document
 ---
 
 
@@ -270,7 +270,7 @@ hospital_rankings |>
 ```
 
 # 5. Funnel plots
-We plotted hospital median charges and estimated costs against eligible stay counts, including hospitals of all volumes. Within each condition and measure, we sampled n stays with replacement from the pooled eligible stays, calculated the median, and repeated this process 1,000 times for each hospital volume. The 2.5th and 97.5th percentiles defined the 95% reference limits. We classified hospital medians as Above, Within, or Below these limits and counted hospitals in each category. The exported funnel limits and classifications refer to estimated costs. These comparisons were unadjusted for patient case-mix.
+We plotted hospital median charges and estimated costs against eligible stay counts, including hospitals of all volumes. Within each condition and measure, we sampled n stays with replacement from the pooled eligible stays, calculated the median, and repeated this process 1,000 times for each hospital volume. The 2.5th and 97.5th percentiles defined the 95% reference limits. We classified hospital medians as Above, Within, or Below these limits and counted hospitals in each category. The exported funnel limits and classifications refer to charges. These comparisons were unadjusted for patient case-mix.
 
 ```{r funnel-plot, fig.width = 10, fig.height = 15, fig.asp = NULL}
 
@@ -634,9 +634,9 @@ hospital_ci_wide =
     costs_ci_upper = upper_costs
   )
 
-cost_funnel =
+charge_funnel =
   funnel_classifications |>
-  filter(measure == "costs") |>
+  filter(measure == "charges") |>
   select(
     condition,
     hosp_id,
@@ -651,8 +651,8 @@ hospital_results =
     hospital_ci_wide,
     by = c("condition", "hosp_id")
   ) |>
-  left_join(
-    cost_funnel,
+    left_join(
+    charge_funnel,
     by = c("condition", "hosp_id")
   ) |>
   select(
