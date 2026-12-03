@@ -17,7 +17,20 @@ exclusion.
 ``` r
 set.seed(8105)
 library(tidyverse)
+```
 
+    ## ── Attaching core tidyverse packages ──────────────────────── tidyverse 2.0.0 ──
+    ## ✔ dplyr     1.2.1     ✔ readr     2.2.0
+    ## ✔ forcats   1.0.1     ✔ stringr   1.6.0
+    ## ✔ ggplot2   4.0.3     ✔ tibble    3.3.1
+    ## ✔ lubridate 1.9.5     ✔ tidyr     1.3.2
+    ## ✔ purrr     1.2.2     
+    ## ── Conflicts ────────────────────────────────────────── tidyverse_conflicts() ──
+    ## ✖ dplyr::filter() masks stats::filter()
+    ## ✖ dplyr::lag()    masks stats::lag()
+    ## ℹ Use the conflicted package (<http://conflicted.r-lib.org/>) to force all conflicts to become errors
+
+``` r
 knitr::opts_chunk$set(
   fig.width = 8,
   fig.height = 5,
@@ -878,7 +891,7 @@ markup_rankings |>
 We saved all hospital-condition combinations to
 data/hospital_medians.csv using the agreed column names and order. The
 file includes eligible stay counts, median charges and estimated costs,
-the enough_cases flag, bootstrap confidence limits, cost-based funnel
+the enough_cases flag, bootstrap confidence limits, charge-based funnel
 reference limits and classifications, ownership, region, geographic
 coordinates, and markup. Combinations with fewer than 30 eligible stays
 remain in the file with NA values in the bootstrap confidence interval
