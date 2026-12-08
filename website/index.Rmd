@@ -705,8 +705,7 @@ hospital_medians |>
 
 ## Watch the screencast.
 
-<!-- TODO (team): replace the box with the YouTube / Vimeo embed -->
-<div class="placeholder-box">Screencast goes here<br>(2 minutes, embedded video)</div>
+<iframe src="https://www.youtube.com/embed/g3fy8zTOQbE" title="Same Diagnosis, Different Bills? Screencast" style="width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 4px;" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
 :::
 
 ::: {}
