@@ -140,7 +140,7 @@ los_effects =
 extreme = q2_coefficients |> filter(outcome == "charges", term == "severityExtreme")
 ```
 
-Length of stay matters most. Each of the first six days adds `r fmt(min(los_effects$first_days), 0)`% to `r fmt(max(los_effects$first_days), 0)`% to the charge; after the sixth day each extra day adds only `r fmt(min(los_effects$later_days), 0)`% to `r fmt(max(los_effects$later_days), 0)`%. Extreme severity adds `r fmt(min(extreme$pct_estimate), 0)`% to `r fmt(max(extreme$pct_estimate), 0)`% compared with minor severity. Age works in different directions: compared with patients under 18, adults are charged more for respiratory infections, sepsis and kidney/UTI, but less for stroke and heart failure. For estimated costs, severity and length of stay work much the same way, but the age differences are smaller.
+Length of stay matters most. Each of the first six days adds `r fmt(min(los_effects$first_days), 0)`% to `r fmt(max(los_effects$first_days), 0)`% to the charge; after the sixth day each extra day adds only `r fmt(min(los_effects$later_days), 0)`% to `r fmt(max(los_effects$later_days), 0)`%. Extreme severity adds `r fmt(min(extreme$pct_estimate), 0)`% to `r fmt(max(extreme$pct_estimate), 0)`% compared with minor severity. Age works in different directions: compared with patients under 18, adults are charged more for respiratory infections, sepsis and kidney/UTI, but less for stroke and heart failure. For estimated costs, severity and length of stay work much the same way; the age differences are smaller for respiratory infections, sepsis and kidney/UTI, but larger for heart failure and stroke.
 
 ## Does knowing the hospital improve prediction?
 
